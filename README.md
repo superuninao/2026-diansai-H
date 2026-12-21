@@ -15,20 +15,7 @@
 
 本系统采用严格解耦的双主控架构——**底盘巡线/里程/计时在 MSPM0，视觉测距与级联摆杆闭环在视觉板，无线图传独立运行不进入控制回路**：
 
-```mermaid
-flowchart LR
-    subgraph Car["车载端（35cm × 25cm 循迹小车）"]
-        MCU["MSPM0G3507 底盘主控<br/>灰度巡线 / 编码器里程 / 按键菜单 / OLED / Q2~Q6 状态机"]
-        VIS["视觉与摆杆控制从机<br/>CanMV K230（省一正式版 26h.py）<br/>MaixCAM2（60fps 升级版）"]
-        MOT["Emm_V5 / X42S 闭环步进<br/>6400 脉冲/圈 · 绝对位置 0xFD"]
-        TX["独立 K230 无线图传节点<br/>1280×720@30fps H.264 RTSP"]
-
-        MCU <-->|"UART 115200 8N1<br/>固定 8 字节异或协议 (START/STOP/STATUS)"| VIS
-        VIS <-->|"UART 115200 8N1<br/>0xFD 绝对位置 / 0xFE 急停"| MOT
-    end
-
-    TX -.->|"2.4 GHz Wi-Fi UDP RTSP"| PC["场外 PC 网页录制控制台<br/>tools/web_record (Node.js + FFmpeg)"]
-```
+![2026 电赛 H 题双主控解耦硬件架构与数据流](docs/assets/system_architecture.svg)
 
 ### 为什么需要「位置外环 → 速度内环 → 闭环步进」三级控制？
 电机直接改变的是管道倾角 $\theta$，重力沿管分量再产生钢球加速度，因此从电机转角到钢球位置包含多级积分。单级位置 PID 极易饱和飞球或持续振荡。本工程采用：

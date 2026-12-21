@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 520" width="1160" height="520" role="img" aria-label="2026 电赛 H 题系统硬件架构与数据流">
+  <defs>
+    <style>
+      .font { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Segoe UI", system-ui, sans-serif; }
+      .mono { font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace; }
+      .title { font-size: 20px; font-weight: 700; fill: #0F172A; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .zone-title { font-size: 13px; font-weight: 700; fill: #1D4ED8; }
+      .zone-title-pc { font-size: 13px; font-weight: 700; fill: #6D28D9; }
+      .card-title { font-size: 14.5px; font-weight: 700; fill: #FFFFFF; }
+      .card-body { font-size: 12px; fill: #334155; }
+      .card-body-bold { font-size: 12px; font-weight: 700; fill: #0F172A; }
+      .edge-title { font-size: 11.5px; font-weight: 700; fill: #0F172A; }
+      .edge-sub { font-size: 10.5px; fill: #475569; }
+      .footer-txt { font-size: 12px; font-weight: 600; fill: #92400E; }
+      .badge-txt { font-size: 11px; font-weight: 700; fill: #FFFFFF; }
+    </style>
+
+    <filter id="shadow" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+
+    <marker id="arrow-blue-end" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrow-blue-start" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 9 1.2 L 0 5 L 9 8.8 z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrow-teal-end" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#0D9488"/>
+    </marker>
+    <marker id="arrow-teal-start" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 9 1.2 L 0 5 L 9 8.8 z" fill="#0D9488"/>
+    </marker>
+    <marker id="arrow-purple-end" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#7C3AED"/>
+    </marker>
+  </defs>
+
+  <!-- Outer White Card Background (Safe for GitHub Light & Dark Modes) -->
+  <rect x="4" y="4" width="1152" height="512" rx="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="32" y="38" class="font title">2026 电赛 H 题 · 双主控解耦硬件架构与数据流</text>
+  <text x="32" y="59" class="font subtitle">底盘巡线与计时在 MSPM0 · 视觉测距与三级摆杆闭环在视觉板 · 无线图传独立运行不进入控制回路</text>
+
+  <!-- Right Header Legend Pills -->
+  <rect x="858" y="22" width="128" height="24" rx="12" fill="#0D9488"/>
+  <text x="922" y="38" text-anchor="middle" class="font badge-txt">实时控制闭环链路</text>
+  <rect x="996" y="22" width="132" height="24" rx="12" fill="#7C3AED"/>
+  <text x="1062" y="38" text-anchor="middle" class="font badge-txt">独立监测图传链路</text>
+
+  <!-- Zone 1: Vehicle Container -->
+  <rect x="28" y="78" width="1104" height="218" rx="12" fill="#F0F7FF" stroke="#93C5FD" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <rect x="44" y="67" width="248" height="22" rx="11" fill="#DBEAFE" stroke="#93C5FD" stroke-width="1"/>
+  <text x="168" y="82.5" text-anchor="middle" class="font zone-title">车载实时控制端（35 cm × 25 cm 小车）</text>
+
+  <!-- Card 1: MSPM0G3507 -->
+  <g filter="url(#shadow)">
+    <rect x="48" y="106" width="256" height="168" rx="10" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.6"/>
+    <path d="M 48 116 Q 48 106 58 106 L 294 106 Q 304 106 304 116 L 304 142 L 48 142 Z" fill="#2563EB"/>
+    <text x="176" y="129" text-anchor="middle" class="font card-title">MSPM0G3507 底盘主控</text>
+    <text x="64" y="166" class="font card-body-bold">• 红外灰度巡线 + 弯道平滑</text>
+    <text x="64" y="188" class="font card-body">• 正交编码器里程 + A/B 点识别</text>
+    <text x="64" y="210" class="font card-body">• PB14 选题 / PB21 长按启停急停</text>
+    <text x="64" y="232" class="font card-body">• OLED 实时计时 + Q2~Q6 调度</text>
+    <rect x="64" y="244" width="224" height="20" rx="5" fill="#EFF6FF"/>
+    <text x="176" y="258" text-anchor="middle" class="mono edge-sub" fill="#1D4ED8">firmware/mspm0_chassis/</text>
+  </g>
+
+  <!-- Link 1: MSPM0 <-> Vision -->
+  <line x1="312" y1="190" x2="442" y2="190" stroke="#2563EB" stroke-width="2.2" marker-start="url(#arrow-blue-start)" marker-end="url(#arrow-blue-end)"/>
+  <rect x="316" y="120" width="122" height="58" rx="8" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.2"/>
+  <text x="377" y="137" text-anchor="middle" class="font edge-title">UART 115200</text>
+  <text x="377" y="153" text-anchor="middle" class="mono edge-sub">PB6/7 ↔ IO12/11</text>
+  <text x="377" y="169" text-anchor="middle" class="font edge-sub">8 字节异或校验帧</text>
+  <rect x="316" y="202" width="122" height="36" rx="6" fill="#EFF6FF"/>
+  <text x="377" y="217" text-anchor="middle" class="mono edge-sub">START / STOP →</text>
+  <text x="377" y="231" text-anchor="middle" class="mono edge-sub">← STATUS (10Hz)</text>
+
+  <!-- Card 2: Vision / Ball Control -->
+  <g filter="url(#shadow)">
+    <rect x="450" y="106" width="276" height="168" rx="10" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.6"/>
+    <path d="M 450 116 Q 450 106 460 106 L 716 106 Q 726 106 726 116 L 726 142 L 450 142 Z" fill="#0D9488"/>
+    <text x="588" y="129" text-anchor="middle" class="font card-title">视觉与摆杆控制从机</text>
+    <text x="466" y="166" class="font card-body-bold">• CanMV K230（省一正式版 26h.py）</text>
+    <text x="466" y="188" class="font card-body">• MaixCAM2（60 FPS 升级移植版）</text>
+    <text x="466" y="210" class="font card-body">• ROI 霍夫圆 + 金属高光评分测距</text>
+    <text x="466" y="232" class="font card-body">• α-β 观测 + 位置/速度级联闭环</text>
+    <rect x="460" y="244" width="256" height="20" rx="5" fill="#F0FDFA"/>
+    <text x="588" y="257.5" text-anchor="middle" class="mono edge-sub" style="font-size: 9.8px; fill: #0F766E;">firmware/k230_vision/ · upgrade_maixcam2/</text>
+  </g>
+
+  <!-- Link 2: Vision <-> Stepper -->
+  <line x1="734" y1="190" x2="854" y2="190" stroke="#0D9488" stroke-width="2.2" marker-start="url(#arrow-teal-start)" marker-end="url(#arrow-teal-end)"/>
+  <rect x="738" y="120" width="112" height="58" rx="8" fill="#FFFFFF" stroke="#99F6E4" stroke-width="1.2"/>
+  <text x="794" y="137" text-anchor="middle" class="font edge-title">UART1 直连</text>
+  <text x="794" y="153" text-anchor="middle" class="mono edge-sub">IO3/IO4 ↔ RX/TX</text>
+  <text x="794" y="169" text-anchor="middle" class="font edge-sub">115200 8N1 TTL</text>
+  <rect x="738" y="202" width="112" height="36" rx="6" fill="#F0FDFA"/>
+  <text x="794" y="217" text-anchor="middle" class="mono edge-sub">0xFD 绝对位置</text>
+  <text x="794" y="231" text-anchor="middle" class="mono edge-sub">0xFE 急停指令</text>
+
+  <!-- Card 3: Emm_V5 / X42S Stepper & Pipe -->
+  <g filter="url(#shadow)">
+    <rect x="862" y="106" width="250" height="168" rx="10" fill="#FFFFFF" stroke="#D97706" stroke-width="1.6"/>
+    <path d="M 862 116 Q 862 106 872 106 L 1102 106 Q 1112 106 1112 116 L 1112 142 L 862 142 Z" fill="#D97706"/>
+    <text x="987" y="129" text-anchor="middle" class="font card-title">Emm_V5 / X42S 闭环步进</text>
+    <text x="878" y="166" class="font card-body-bold">• 地址 0x01 · 6400 脉冲/圈</text>
+    <text x="878" y="188" class="font card-body">• 内部位置闭环精确控倾角 θ</text>
+    <text x="878" y="210" class="font card-body">• 驱动 25 cm PPR 凹槽摆杆</text>
+    <text x="878" y="232" class="font card-body">• 1 cm 钢球定点误差 ≤ 1 cm</text>
+    <rect x="878" y="244" width="218" height="20" rx="5" fill="#FFFBEB"/>
+    <text x="987" y="258" text-anchor="middle" class="font edge-sub" fill="#B45309">Q3 实测：4.674 s · 误差 0.27 cm</text>
+  </g>
+
+  <!-- Zone 2: Independent Wireless Video & Off-Track Recorder (Bottom Row) -->
+  <rect x="28" y="316" width="526" height="142" rx="12" fill="#FAF5FF" stroke="#C4B5FD" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <rect x="44" y="305" width="248" height="22" rx="11" fill="#EDE9FE" stroke="#C4B5FD" stroke-width="1"/>
+  <text x="168" y="320.5" text-anchor="middle" class="font zone-title-pc">车载独立图传端（不进入控制闭环）</text>
+
+  <!-- Card 4: K230 Wireless Video TX -->
+  <g filter="url(#shadow)">
+    <rect x="48" y="336" width="486" height="106" rx="10" fill="#FFFFFF" stroke="#7C3AED" stroke-width="1.6"/>
+    <path d="M 48 346 Q 48 336 58 336 L 524 336 Q 534 336 534 346 L 534 368 L 48 368 Z" fill="#7C3AED"/>
+    <text x="291" y="357" text-anchor="middle" class="font card-title">独立 K230 无线图传节点（要求 1 · 独占摄像头与 VB 内存池）</text>
+    <text x="66" y="391" class="font card-body-bold">• 1280×720 @ 30fps H.264 RTSP 流（每 I 帧重发 SPS/PPS，支持中途接入解码）</text>
+    <text x="66" y="413" class="font card-body">• 俯视覆盖 25 cm 完整凹槽与刻度线 · 与控制板物理隔离，避免抢占摄像头资源</text>
+    <text x="66" y="433" class="mono edge-sub">tools/wireless_video/main.py</text>
+  </g>
+
+  <!-- Wireless Link: TX -> PC -->
+  <line x1="544" y1="389" x2="722" y2="389" stroke="#7C3AED" stroke-width="2.4" stroke-dasharray="7 5" marker-end="url(#arrow-purple-end)"/>
+  <rect x="562" y="352" width="144" height="30" rx="15" fill="#F5F3FF" stroke="#C4B5FD" stroke-width="1.2"/>
+  <text x="634" y="371" text-anchor="middle" class="font edge-title" fill="#6D28D9">2.4 GHz Wi-Fi</text>
+  <text x="634" y="408" text-anchor="middle" class="mono edge-sub">UDP RTSP (:8554/test)</text>
+
+  <!-- Zone 3: Off-Track PC Recorder -->
+  <rect x="732" y="316" width="400" height="142" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+  <rect x="748" y="305" width="184" height="22" rx="11" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="1"/>
+  <text x="840" y="320.5" text-anchor="middle" class="font edge-title">场外接收与录像回放端</text>
+
+  <!-- Card 5: PC Web Recorder -->
+  <g filter="url(#shadow)">
+    <rect x="752" y="336" width="360" height="106" rx="10" fill="#FFFFFF" stroke="#475569" stroke-width="1.6"/>
+    <path d="M 752 346 Q 752 336 762 336 L 1102 336 Q 1112 336 1112 346 L 1112 368 L 752 368 Z" fill="#334155"/>
+    <text x="932" y="357" text-anchor="middle" class="font card-title">PC 网页录制控制台（Node.js + FFmpeg）</text>
+    <text x="770" y="391" class="font card-body-bold">• 单路 RTSP 拉流同步 MJPEG 网页预览 + MKV 录像</text>
+    <text x="770" y="413" class="font card-body">• 按题号一键启停 · 停止后自动 ffprobe 校验帧数与时长</text>
+    <text x="770" y="433" class="mono edge-sub">tools/web_record/ (http://127.0.0.1:8765)</text>
+  </g>
+
+  <!-- Footer Power & Ground Banner -->
+  <rect x="28" y="472" width="1104" height="30" rx="8" fill="#FEF3C7" stroke="#FCD34D" stroke-width="1.2"/>
+  <text x="580" y="491" text-anchor="middle" class="font footer-txt">⚡ 供电与共地铁律：视觉板必须独立 5V / 2A~3A DCDC 供电（防电机压降重启） · MSPM0 / 视觉板 / Emm_V5 三方可靠共地 · 两路 UART 严禁并线</text>
+</svg>
