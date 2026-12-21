@@ -1,0 +1,1795 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>2026 电赛 H 题 — 车载平衡滚球 3D 交互仿真 · uninao</title>
+<style>
+  :root {
+    --paper: #ffffff;
+    --draft: #f5f8fc;
+    --ink: #10203a;
+    --ink-muted: #566a85;
+    --cobalt: #1b4fd8;
+    --cobalt-soft: #eef4ff;
+    --rule: #d6e2f0;
+    --rule-strong: #b6cbe4;
+    --green: #168a49;
+    --green-soft: #ecf8f1;
+    --signal: #c8431b;
+    --signal-soft: #fdf1ed;
+    --mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+    --sans: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--cobalt); text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  button:focus-visible, input:focus-visible, a:focus-visible {
+    outline: 2px solid var(--cobalt);
+    outline-offset: 2px;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* ── Quiet Top Masthead ──────────────────────────────────────────────────── */
+  .masthead {
+    height: 48px;
+    padding: 0 24px;
+    background: var(--paper);
+    border-bottom: 1px solid var(--rule);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+  .masthead-left {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    min-width: 0;
+  }
+  .author {
+    font-weight: 700;
+    font-size: 14.5px;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+  .project-name {
+    font-size: 13px;
+    color: var(--ink-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .masthead-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .repo-link {
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    font-weight: 500;
+  }
+  .repo-link:hover { color: var(--cobalt); }
+  .status-pill {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    padding: 3px 10px;
+    border-radius: 3px;
+    border: 1px solid var(--rule-strong);
+    background: var(--draft);
+    color: var(--ink);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .status-pill.pass { border-color: #9dd4b5; background: var(--green-soft); color: var(--green); }
+  .status-pill.fail { border-color: #eab3a3; background: var(--signal-soft); color: var(--signal); }
+  .status-pill.run  { border-color: #a9c3f5; background: var(--cobalt-soft); color: var(--cobalt); }
+
+  /* ── Clean Categorized Control Bar (Grouped Selectors + Plain Brief) ─────── */
+  .stage-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 24px;
+    min-height: 46px;
+    background: var(--paper);
+    border-bottom: 1px solid var(--rule);
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .control-groups {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    flex: 1;
+  }
+  .ctrl-select-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+  }
+  .ctrl-group-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
+  .styled-select {
+    appearance: none;
+    background: var(--draft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' fill='none' stroke='%231b4fd8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 9px center;
+    border: 1px solid var(--rule-strong);
+    border-radius: 3px;
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 12.2px;
+    font-weight: 600;
+    padding: 5px 26px 5px 9px;
+    cursor: pointer;
+    transition: border-color 0.14s, background-color 0.14s;
+  }
+  .styled-select:hover, .styled-select:focus {
+    border-color: var(--cobalt);
+    background-color: var(--cobalt-soft);
+  }
+  .mode-brief {
+    font-size: 11.8px;
+    color: var(--ink-muted);
+    border-left: 1px solid var(--rule);
+    padding-left: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex: 1;
+  }
+  .stage-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .act-btn {
+    appearance: none;
+    border: 1px solid var(--rule-strong);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 11px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: border-color 0.14s, background 0.14s, color 0.14s;
+  }
+  .act-btn:hover { border-color: var(--cobalt); color: var(--cobalt); }
+  .act-btn.active { border-color: var(--cobalt); background: var(--cobalt-soft); color: var(--cobalt); }
+  .act-btn.primary { background: var(--cobalt); border-color: var(--cobalt); color: #ffffff; }
+  .act-btn.primary:hover { background: #1540b3; color: #ffffff; }
+
+  /* ── Main Workspace: Full-Screen 3D Stage + Collapsible Side Drawer ──────── */
+  .workspace {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    overflow: hidden;
+  }
+  .stage-frame {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    background: linear-gradient(180deg, #f3f7fd 0%, #fbfdff 58%, #f1f6fc 100%);
+    overflow: hidden;
+  }
+  #view3d {
+    width: 100%;
+    height: 100%;
+    display: block;
+    /* High-contrast cobalt/navy custom SVG orbit cursor (never blends into white stage or dark car) */
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Ccircle cx='13' cy='13' r='9' fill='rgba(27,79,216,0.14)' stroke='%23ffffff' stroke-width='3'/%3E%3Ccircle cx='13' cy='13' r='9' fill='none' stroke='%231b4fd8' stroke-width='1.8'/%3E%3Ccircle cx='13' cy='13' r='2.4' fill='%2310203a' stroke='%23ffffff' stroke-width='1'/%3E%3C/svg%3E") 13 13, grab;
+  }
+  #view3d:active {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Ccircle cx='13' cy='13' r='7.5' fill='rgba(27,79,216,0.28)' stroke='%23ffffff' stroke-width='3'/%3E%3Ccircle cx='13' cy='13' r='7.5' fill='none' stroke='%2310203a' stroke-width='2'/%3E%3Ccircle cx='13' cy='13' r='2.6' fill='%231b4fd8'/%3E%3C/svg%3E") 13 13, grabbing;
+  }
+
+  .cam-rail {
+    position: absolute;
+    top: 14px;
+    left: 24px;
+    display: flex;
+    border: 1px solid var(--rule-strong);
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.92);
+    overflow: hidden;
+  }
+  .cam-btn {
+    appearance: none;
+    border: none;
+    border-right: 1px solid var(--rule);
+    background: transparent;
+    color: var(--ink-muted);
+    font-family: var(--sans);
+    font-size: 11.8px;
+    font-weight: 500;
+    padding: 5px 11px;
+    cursor: pointer;
+  }
+  .cam-btn:last-child { border-right: none; }
+  .cam-btn:hover { color: var(--ink); background: var(--draft); }
+  .cam-btn.active { background: var(--cobalt); color: #ffffff; }
+
+  .stage-right-tools {
+    position: absolute;
+    top: 14px;
+    right: 24px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .toggle-chip {
+    appearance: none;
+    border: 1px solid var(--rule-strong);
+    background: rgba(255, 255, 255, 0.92);
+    color: var(--ink-muted);
+    font-family: var(--sans);
+    font-size: 11.8px;
+    padding: 5px 10px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .toggle-chip:hover { border-color: var(--cobalt); color: var(--cobalt); }
+  .toggle-chip.active { border-color: var(--cobalt); color: var(--cobalt); background: var(--cobalt-soft); }
+
+  .stage-caption {
+    position: absolute;
+    bottom: 14px;
+    left: 24px;
+    right: 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    pointer-events: none;
+    gap: 16px;
+  }
+  .live-readout {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--ink);
+    background: rgba(255, 255, 255, 0.90);
+    border: 1px solid var(--rule);
+    padding: 6px 12px;
+    border-radius: 3px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.55;
+  }
+  .stage-hint {
+    font-size: 11.5px;
+    color: var(--ink-muted);
+    background: rgba(255, 255, 255, 0.86);
+    border: 1px solid var(--rule);
+    padding: 5px 10px;
+    border-radius: 3px;
+  }
+
+  /* ── Collapsible Right Instrument Sidebar ────────────────────────────────── */
+  .drawer {
+    width: 380px;
+    flex-shrink: 0;
+    height: 100%;
+    background: var(--paper);
+    border-left: 1px solid var(--rule);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    transition: width 0.2s ease, opacity 0.16s ease, border-left-width 0.2s ease;
+  }
+  .drawer.collapsed {
+    width: 0;
+    opacity: 0;
+    border-left-width: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .drawer-section {
+    padding: 13px 18px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .drawer-section:last-child { border-bottom: none; }
+  .pane-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 9px;
+    gap: 8px;
+  }
+  .pane-title { font-size: 12.4px; font-weight: 600; color: var(--ink); }
+  .pane-sub { font-family: var(--mono); font-size: 10.8px; color: var(--ink-muted); }
+
+  .dual-monitors {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .monitor-box { display: flex; flex-direction: column; gap: 4px; }
+  .monitor-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--ink);
+    font-weight: 500;
+  }
+  .monitor-label span:last-child { font-family: var(--mono); font-size: 10px; color: var(--cobalt); }
+  .monitor-label.rec span:last-child { color: var(--signal); }
+  .k230-canvas {
+    width: 100%;
+    height: 76px;
+    display: block;
+    background: #0d1626;
+    border: 1px solid var(--rule-strong);
+  }
+
+  .scope-legend {
+    display: flex;
+    gap: 9px;
+    font-size: 10.5px;
+    color: var(--ink-muted);
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .scope-legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .swatch { width: 9px; height: 2px; display: inline-block; }
+  #scopeCanvas {
+    width: 100%;
+    height: 132px;
+    display: block;
+    border: 1px solid var(--rule);
+    background: #fbfdff;
+  }
+
+  .ctrl-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 9px;
+  }
+  .ctrl-label { font-size: 11.8px; color: var(--ink-muted); }
+  .ctrl-val { font-family: var(--mono); font-size: 11.6px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .seg-pair {
+    display: inline-flex;
+    border: 1px solid var(--rule-strong);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .seg-pair button {
+    appearance: none;
+    border: none;
+    background: var(--paper);
+    color: var(--ink-muted);
+    font-family: var(--sans);
+    font-size: 11px;
+    padding: 3px 9px;
+    cursor: pointer;
+  }
+  .seg-pair button.active { background: var(--cobalt); color: #ffffff; }
+  .slider-group { margin-bottom: 8px; }
+  .slider-group:last-child { margin-bottom: 0; }
+  .slider-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.4px;
+    color: var(--ink-muted);
+  }
+  input[type="range"] {
+    width: 100%;
+    height: 4px;
+    accent-color: var(--cobalt);
+    cursor: pointer;
+    margin: 4px 0;
+  }
+
+  .mini-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--rule);
+    margin-top: 8px;
+  }
+  .mini-m .mk { font-size: 10.4px; color: var(--ink-muted); }
+  .mini-m .mv {
+    font-family: var(--mono);
+    font-size: 12.2px;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .serial-log {
+    margin-top: 8px;
+    padding: 7px 9px;
+    background: var(--draft);
+    border: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    line-height: 1.48;
+    color: var(--ink);
+    height: 78px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  @media (max-width: 900px) {
+    .drawer { position: absolute; right: 0; top: 0; bottom: 0; z-index: 20; width: min(360px, 92vw); box-shadow: -8px 0 24px rgba(16,32,58,0.12); }
+    .stage-hint { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="masthead">
+    <div class="masthead-left">
+      <span class="author">uninao</span>
+      <span class="project-name">2026 全国大学生电子设计竞赛 H 题 / 车载平衡滚球运动控制系统（省一等奖）</span>
+    </div>
+    <div class="masthead-right">
+      <a class="repo-link" href="https://github.com/superuninao/2026-diansai-H" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+      <a class="repo-link" href="https://github.com/superuninao/2026-diansai-H/tree/main/cad" target="_blank" rel="noopener noreferrer">STEP 模型</a>
+      <span class="status-pill run" id="missionBadge">要求 3 运行中</span>
+    </div>
+  </header>
+
+  <div class="stage-bar">
+    <div class="control-groups">
+      <div class="ctrl-select-group">
+        <label class="ctrl-group-label" for="selMode">测试场景</label>
+        <select class="styled-select" id="selMode">
+          <optgroup label="基础要求（赛题要求 1 ~ 3）">
+            <option value="q1">要求 1 · 车载无线图传录像</option>
+            <option value="q2">要求 2 · 纯底盘跑圈停 A</option>
+            <option value="q3" selected>要求 3 · 静止滚球 O→+5→-5 cm</option>
+          </optgroup>
+          <optgroup label="发挥部分（带车巡线稳球 · 要求 4 ~ 6）">
+            <option value="q4">要求 4 · 直道 A→B 稳中 0 cm</option>
+            <option value="q5">要求 5 · 整圈巡线稳中 0 cm</option>
+            <option value="q6">要求 6 · 任意点锁点整圈保持</option>
+          </optgroup>
+          <optgroup label="机械结构调试">
+            <option value="manual">手动四连杆行程探针（31 / 35 / 55.5 mm）</option>
+          </optgroup>
+        </select>
+      </div>
+
+      <div class="ctrl-select-group">
+        <label class="ctrl-group-label" for="selCam">观测视角</label>
+        <select class="styled-select" id="selCam">
+          <option value="iso" selected>跟随等轴测（默认立体）</option>
+          <option value="track">全赛道俯视（A-B-C-D 环道）</option>
+          <option value="side">侧视四连杆（曲柄与倾角）</option>
+          <option value="top">俯视视觉（K230 视角）</option>
+          <option value="front">正视（车头与龙门架）</option>
+        </select>
+      </div>
+
+      <span class="mode-brief" id="modeBrief">静止状态：钢球由 0 cm 滚至 +5 cm 再回停 -5 cm（限 ≤5 s，误差 ≤1 cm）</span>
+    </div>
+
+    <div class="stage-actions">
+      <button class="act-btn active" id="btnLabels">硬件标注：开</button>
+      <button class="act-btn" id="btnKick" title="施加一次 250 ms 瞬时惯性扰动，观察闭环是否能将钢球稳回 ±1 cm 内">测试抗干扰</button>
+      <button class="act-btn primary" id="btnStart">发送 START 重跑</button>
+      <button class="act-btn active" id="btnDrawer">收起仪器栏</button>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <div class="stage-frame">
+      <canvas id="view3d"></canvas>
+
+      <div class="stage-caption">
+        <div class="live-readout" id="kinematicsHud">
+          电机转角 φ +0.00° (0 pulse) &nbsp;|&nbsp; 管道倾角 θ +0.00° &nbsp;|&nbsp; 四连杆减速 7.14:1<br/>
+          赛道位置 AB 直道 (0.00 / 6.14 m) &nbsp;|&nbsp; 车速 0.00 m/s &nbsp;|&nbsp; 球位 +0.00 cm
+        </div>
+        <div class="stage-hint">左键拖拽旋转，滚轮缩放；黄圈为视觉实时捕捉，橙色横线为目标保持位置</div>
+      </div>
+    </div>
+
+    <aside class="drawer" id="drawer" aria-label="仪器与调参侧边栏">
+      <div class="drawer-section">
+        <div class="pane-head">
+          <span class="pane-title">双 01科技 K230 实机双屏监看</span>
+          <span class="pane-sub" id="fpsSummary">K230 实机 5 FPS (205 ms)</span>
+        </div>
+        <div class="dual-monitors">
+          <div class="monitor-box">
+            <div class="monitor-label">
+              <span>K230 #1 视觉控制</span>
+              <span id="v1Tag">HOUGH OK</span>
+            </div>
+            <canvas class="k230-canvas" id="visionCanvas1" width="166" height="76"></canvas>
+          </div>
+          <div class="monitor-box">
+            <div class="monitor-label rec">
+              <span>K230 #2 独立图传</span>
+              <span id="v2Tag">REC 720p</span>
+            </div>
+            <canvas class="k230-canvas" id="visionCanvas2" width="166" height="76"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="pane-head">
+          <span class="pane-title">实时闭环示波器</span>
+          <span class="pane-sub">最近 10 s</span>
+        </div>
+        <div class="scope-legend">
+          <span><i class="swatch" style="background:#1b4fd8"></i>球位 x</span>
+          <span><i class="swatch" style="background:#d97706"></i>目标</span>
+          <span><i class="swatch" style="background:#7c3aed"></i>电机角 φ</span>
+          <span><i class="swatch" style="background:#0284c7"></i>扰动</span>
+          <span><i class="swatch" style="background:#168a49;height:7px;opacity:.35"></i>±1cm带</span>
+        </div>
+        <canvas id="scopeCanvas"></canvas>
+      </div>
+
+      <div class="drawer-section">
+        <div class="ctrl-row">
+          <span class="ctrl-label">视觉采样链路</span>
+          <div class="seg-pair">
+            <button id="btnK230" class="active">K230 实机 (5 FPS)</button>
+            <button id="btnMaix">MaixCAM2 预览 (60 FPS)</button>
+          </div>
+        </div>
+
+        <div class="slider-group" id="manualAngleWrap" style="display:none;">
+          <div class="slider-top"><span>手动电机相对角 φ</span><span class="ctrl-val" id="valManualPhi">0.0°</span></div>
+          <input type="range" id="slManualPhi" min="-25" max="25" step="0.5" value="0" />
+        </div>
+        <div class="slider-group" id="initPosWrap" style="display:none;">
+          <div class="slider-top"><span>要求 6 钢球初始位置 x₀</span><span class="ctrl-val" id="valInitPos">+4.0 cm</span></div>
+          <input type="range" id="slInitPos" min="-9.0" max="9.0" step="0.5" value="4.0" />
+        </div>
+        <div class="slider-group">
+          <div class="slider-top"><span>位置外环 Kp (26h.py 默认 1.23)</span><span class="ctrl-val" id="valKp">1.23</span></div>
+          <input type="range" id="slKp" min="0.50" max="2.40" step="0.01" value="1.23" />
+        </div>
+        <div class="slider-group">
+          <div class="slider-top"><span>速度内环 Kv (26h.py 默认 0.65)</span><span class="ctrl-val" id="valKv">0.65</span></div>
+          <input type="range" id="slKv" min="0.20" max="1.50" step="0.01" value="0.65" />
+        </div>
+        <div class="slider-group">
+          <div class="slider-top"><span>PPR 管静摩擦等效倾角</span><span class="ctrl-val" id="valStiction">0.28°</span></div>
+          <input type="range" id="slStiction" min="0.00" max="0.60" step="0.02" value="0.28" />
+        </div>
+
+        <div class="mini-metrics">
+          <div class="mini-m"><div class="mk">球位 / 峰值</div><div class="mv" id="kpiPos">+0.00 cm</div></div>
+          <div class="mini-m"><div class="mk">目标 / 误差</div><div class="mv" id="kpiErr">+5.0 (+5.00)</div></div>
+          <div class="mini-m"><div class="mk">计时 / 里程</div><div class="mv" id="kpiTime">0.00s / 0.00m</div></div>
+        </div>
+        <div class="serial-log" id="logBox">就绪：点击上方赛题标签观察 3D 整车与四连杆闭环响应。</div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. Official 2026 NUEDC Problem H Stadium Track (mm)
+  // =========================================================================
+  const TRACK = {
+    L: 1500.0,
+    R: 500.0,
+    arcLen: Math.PI * 500.0,
+    totalLen: 3000.0 + 2 * Math.PI * 500.0
+  };
+
+  function sampleTrack(sMm) {
+    const s = ((sMm % TRACK.totalLen) + TRACK.totalLen) % TRACK.totalLen;
+    const halfL = TRACK.L * 0.5;
+    if (s <= TRACK.L) {
+      return { x: -halfL + s, y: -TRACK.R, yaw: 0, seg: "AB 直道", kappa: 0 };
+    }
+    const s1 = s - TRACK.L;
+    if (s1 <= TRACK.arcLen) {
+      const a = -Math.PI / 2 + s1 / TRACK.R;
+      return { x: halfL + TRACK.R * Math.cos(a), y: TRACK.R * Math.sin(a), yaw: a + Math.PI / 2, seg: "BC 弯道", kappa: 1 / TRACK.R };
+    }
+    const s2 = s1 - TRACK.arcLen;
+    if (s2 <= TRACK.L) {
+      return { x: halfL - s2, y: TRACK.R, yaw: Math.PI, seg: "CD 直道", kappa: 0 };
+    }
+    const s3 = s2 - TRACK.L;
+    const a = Math.PI / 2 + s3 / TRACK.R;
+    return { x: -halfL + TRACK.R * Math.cos(a), y: TRACK.R * Math.sin(a), yaw: a + Math.PI / 2, seg: "DA 弯道", kappa: 1 / TRACK.R };
+  }
+
+  // =========================================================================
+  // 2. Exact Single-Deck Vehicle & Four-Bar Linkage Geometry (mm)
+  // =========================================================================
+  const GEOM = {
+    chassisL: 320, chassisW: 240,
+    deckZ: 39.5, deckTopZ: 41.0,
+    wheelX: -105, wheelY: 104, wheelR: 32.5,
+    casterX: 126, casterR: 14.0,
+    hMotorAxis: 31.0,
+    l1Crank: 35.0,
+    l2Rod: 55.5,
+    hCapOffset: 13.0,
+    beamLength: 250.0,
+    xPivot: -138.0,
+    xCapPin: 112.0,
+    xMotor: 86.0,
+    zMotor: 41.0 + 31.0,
+    crankNeutralDeg: -20.0,
+    pipeOR: 10.0, pipeIR: 7.2, ballR: 5.0,
+    gantryX: -13.0, gantryTopZ: 270.0,
+    pulsesPerDeg: 6400.0 / 360.0
+  };
+
+  function solveLinkage(motorRelDeg) {
+    const phiRad = (GEOM.crankNeutralDeg + motorRelDeg) * Math.PI / 180;
+    const xCrank = GEOM.xMotor + GEOM.l1Crank * Math.cos(phiRad);
+    const zCrank = GEOM.zMotor + GEOM.l1Crank * Math.sin(phiRad);
+    const dx = GEOM.xCapPin - xCrank;
+    const disc = Math.max(1.0, GEOM.l2Rod * GEOM.l2Rod - dx * dx);
+    const zCap = zCrank + Math.sqrt(disc);
+    return { xCrank, zCrank, xCap: GEOM.xCapPin, zCap };
+  }
+
+  const NEUTRAL = solveLinkage(0.0);
+  const Z_PIPE_NEUTRAL = NEUTRAL.zCap + GEOM.hCapOffset;
+
+  function kinematics(motorRelDeg) {
+    const cur = solveLinkage(motorRelDeg);
+    const dz = cur.zCap - NEUTRAL.zCap;
+    const sinTheta = Math.max(-0.35, Math.min(0.35, dz / GEOM.beamLength));
+    const thetaRad = Math.asin(sinTheta);
+    return {
+      ...cur, dz, thetaRad,
+      thetaDeg: thetaRad * 180 / Math.PI,
+      pulses: Math.round(motorRelDeg * GEOM.pulsesPerDeg)
+    };
+  }
+
+  // =========================================================================
+  // 3. Unified Q1~Q6 Simulation State & Physics
+  // =========================================================================
+  const sim = {
+    mode: "q3",
+    visionProfile: "k230",
+    showLabels: true,
+    t: 0,
+    carS: 0, carV: 0, carA: 0,
+    carPose: sampleTrack(0),
+    carPhase: "STOP",
+    xCm: 0.0, vCmS: 0.0, aCmS2: 0.0,
+    motorDeg: 0.0, motorTargetDeg: 0.0,
+    extKickCmS2: 0.0, extKickTimer: 0.0, totalDisturbCmS2: 0.0,
+    visionAccum: 0.0,
+    measX: 0.0, measPrevX: 0.0,
+    estV: 0.0, estA: 0.0, prevEstV: 0.0,
+    holdBiasDeg: 0.0, assistDeg: 0.0,
+    targetCm: 5.0, phase: "TO_PLUS5",
+    plusReached: false, plusReachErr: 99.0, maxAbsErr: 0.0,
+    holdTimer: 0.0, lockSamples: [],
+    taskDone: false, taskPass: null, verdictText: "",
+    kp: 1.23, kv: 0.65, stictionDeg: 0.28, manualPhi: 0.0, initPosCm: 4.0,
+    history: [],
+    rtspFrames: 0
+  };
+
+  function logLine(msg) {
+    const box = document.getElementById("logBox");
+    const ts = sim.t.toFixed(2).padStart(5, " ");
+    box.textContent = `[${ts}s] ${msg}\n` + box.textContent.split("\n").slice(0, 12).join("\n");
+  }
+
+  function updateBadges() {
+    document.getElementById("fpsSummary").textContent =
+      sim.visionProfile === "k230" ? "K230 实机 5 FPS (205 ms)" : "MaixCAM2 预览 60 FPS (16.7 ms)";
+    const mb = document.getElementById("missionBadge");
+    mb.className = "status-pill";
+    if (sim.mode === "manual") {
+      mb.textContent = "手动四连杆探针";
+    } else if (sim.taskDone) {
+      mb.classList.add(sim.taskPass ? "pass" : "fail");
+      mb.textContent = sim.verdictText;
+    } else {
+      mb.classList.add("run");
+      mb.textContent = `${sim.mode.toUpperCase()} / ${sim.phase}`;
+    }
+  }
+
+  function resetSim() {
+    sim.t = 0;
+    sim.carS = 0; sim.carV = 0; sim.carA = 0;
+    sim.carPose = sampleTrack(0);
+    sim.carPhase = "STOP";
+    sim.xCm = sim.mode === "q6" ? sim.initPosCm : 0.0;
+    sim.vCmS = 0; sim.aCmS2 = 0;
+    sim.motorDeg = sim.mode === "manual" ? sim.manualPhi : 0.0;
+    sim.motorTargetDeg = sim.motorDeg;
+    sim.extKickCmS2 = 0; sim.extKickTimer = 0; sim.totalDisturbCmS2 = 0;
+    sim.visionAccum = 0;
+    sim.measX = sim.xCm; sim.measPrevX = sim.xCm;
+    sim.estV = 0; sim.estA = 0; sim.prevEstV = 0;
+    sim.holdBiasDeg = 0; sim.assistDeg = 0;
+    sim.plusReached = false; sim.plusReachErr = 99.0; sim.maxAbsErr = 0.0;
+    sim.holdTimer = 0; sim.lockSamples = [];
+    sim.taskDone = false; sim.taskPass = null; sim.verdictText = "";
+    sim.history = [];
+    sim.rtspFrames = 0;
+
+    if (sim.mode === "q1") {
+      sim.targetCm = 0.0; sim.phase = "RTSP_STREAM";
+      logLine("要求 1：独立 K230 #2 推 1280×720@30fps H.264 UDP RTSP 流");
+    } else if (sim.mode === "q2") {
+      sim.targetCm = 0.0; sim.phase = "LAP_TO_A"; sim.carPhase = "RUN";
+      logLine("要求 2：START(2) 纯底盘跑圈 (A→B→C→D→A, 6.14 m) 并近 A 刹停");
+    } else if (sim.mode === "q3") {
+      sim.targetCm = 5.0; sim.phase = "TO_PLUS5";
+      logLine("要求 3：START(3) A5 5A 10 03 00 00 00 EC — 静止 O→+5→-5 cm (≤5 s)");
+    } else if (sim.mode === "q4") {
+      sim.targetCm = 0.0; sim.phase = "AB_HOLD_0"; sim.carPhase = "RUN";
+      logLine("要求 4：START(4) 带车直道 A→B (1.5 m, ≤8 s)，加减速抗扰稳中 0 cm");
+    } else if (sim.mode === "q5") {
+      sim.targetCm = 0.0; sim.phase = "LAP_HOLD_0"; sim.carPhase = "RUN";
+      logLine("要求 5：START(5) 带车整圈 (6.14 m, ≤30 s)，全程稳中 0 cm ± 1 cm");
+    } else if (sim.mode === "q6") {
+      sim.targetCm = sim.xCm; sim.phase = "LOCK_9F"; sim.carPhase = "WAIT_LOCK";
+      logLine(`要求 6：START(6) 原地采 9 帧锁点 x0=${sim.xCm.toFixed(1)} cm，握手后发车`);
+    } else {
+      sim.targetCm = 0.0; sim.phase = "MANUAL";
+      logLine("手动四连杆探针：展开仪器栏拖动滑块检查 31 / 35 / 55.5 / 13 mm 行程");
+    }
+    updateBadges();
+  }
+
+  function updateCarMotion(h) {
+    let targetV = 0, maxAccel = 180, maxDecel = 190;
+    if (sim.mode === "q2" && sim.carPhase === "RUN") {
+      maxAccel = 360; maxDecel = 450;
+      const rem = TRACK.totalLen - sim.carS;
+      if (rem <= 15) {
+        sim.carV = 0; sim.carS = TRACK.totalLen; sim.carPhase = "ARRIVED";
+        sim.taskDone = true; sim.taskPass = true; sim.phase = "DONE_A";
+        sim.verdictText = `要求 2 停 A (${sim.t.toFixed(2)}s)`;
+        logLine(`要求 2 完成：编码器到 A 刹停，耗时 ${sim.t.toFixed(2)} s`);
+        updateBadges();
+      } else if (rem < 420) {
+        targetV = Math.max(120, rem * 1.1);
+      } else {
+        targetV = sim.carPose.kappa > 0 ? 520 : 620;
+      }
+    } else if (sim.mode === "q4" && sim.carPhase === "RUN") {
+      maxAccel = 95; maxDecel = 95;
+      const rem = TRACK.L - sim.carS;
+      if (rem <= 12) {
+        sim.carV = 0; sim.carS = TRACK.L; sim.carPhase = "ARRIVED";
+        sim.taskDone = true;
+        sim.taskPass = sim.t <= 8.0 && sim.maxAbsErr <= 1.0;
+        sim.phase = sim.taskPass ? "DONE_PASS" : "DONE_WARN";
+        sim.verdictText = `要求 4 ${sim.taskPass ? "PASS" : "完成"} (${sim.t.toFixed(2)}s, 峰${sim.maxAbsErr.toFixed(2)}cm)`;
+        logLine(`要求 4 到达 B 软停：T=${sim.t.toFixed(2)}s, 最大偏离 ${sim.maxAbsErr.toFixed(2)} cm`);
+        updateBadges();
+      } else if (rem < 420) {
+        targetV = Math.max(65, Math.sqrt(2 * maxDecel * rem) * 0.92);
+      } else {
+        targetV = 340;
+      }
+    } else if ((sim.mode === "q5" || sim.mode === "q6") && sim.carPhase === "RUN") {
+      maxAccel = 75; maxDecel = 80;
+      const rem = TRACK.totalLen - sim.carS;
+      if (rem <= 15) {
+        sim.carV = 0; sim.carS = TRACK.totalLen; sim.carPhase = "ARRIVED";
+        sim.taskDone = true;
+        sim.taskPass = sim.t <= 30.0 && sim.maxAbsErr <= 1.0;
+        sim.phase = sim.taskPass ? "DONE_PASS" : "DONE_WARN";
+        const qn = sim.mode === "q5" ? 5 : 6;
+        sim.verdictText = `要求 ${qn} ${sim.taskPass ? "PASS" : "完成"} (${sim.t.toFixed(2)}s, 峰${sim.maxAbsErr.toFixed(2)}cm)`;
+        logLine(`要求 ${qn} 整圈回 A 软停：T=${sim.t.toFixed(2)}s, 最大偏离 ${sim.maxAbsErr.toFixed(2)} cm`);
+        updateBadges();
+      } else if (rem < 480) {
+        targetV = Math.max(70, Math.sqrt(2 * maxDecel * rem) * 0.92);
+      } else {
+        targetV = sim.carPose.kappa > 0 ? 315 : 375;
+      }
+    }
+
+    const prevV = sim.carV;
+    if (sim.carV < targetV) sim.carV = Math.min(targetV, sim.carV + maxAccel * h);
+    else if (sim.carV > targetV) sim.carV = Math.max(targetV, sim.carV - maxDecel * h);
+    sim.carA = (sim.carV - prevV) / h;
+    sim.carS += sim.carV * h;
+    sim.carPose = sampleTrack(sim.carS);
+  }
+
+  function runVisionControllerStep(dtCtrl) {
+    const noise = (Math.random() - 0.5) * (sim.visionProfile === "k230" ? 0.05 : 0.025);
+    sim.measX = sim.xCm + noise;
+    const rawV = (sim.measX - sim.measPrevX) / Math.max(0.015, dtCtrl);
+    sim.measPrevX = sim.measX;
+    const vAlpha = sim.visionProfile === "k230" ? 0.55 : 0.30;
+    sim.estV = vAlpha * rawV + (1 - vAlpha) * sim.estV;
+    const rawA = Math.max(-50, Math.min(50, (sim.estV - sim.prevEstV) / Math.max(0.015, dtCtrl)));
+    sim.prevEstV = sim.estV;
+    sim.estA = 0.12 * rawA + 0.88 * sim.estA;
+
+    if (sim.mode === "manual") { sim.motorTargetDeg = sim.manualPhi; return; }
+    if (sim.mode === "q2") { sim.motorTargetDeg = 0.0; return; }
+    if (sim.mode === "q1") { sim.targetCm = 4.5 * Math.sin(sim.t * 0.85); }
+
+    if (sim.mode === "q6" && sim.phase === "LOCK_9F") {
+      sim.lockSamples.push(sim.measX);
+      sim.motorTargetDeg = 0.0;
+      if (sim.lockSamples.length >= 9) {
+        const sorted = [...sim.lockSamples].sort((a, b) => a - b);
+        const trimmed = sorted.slice(2, 7);
+        sim.targetCm = trimmed.reduce((a, b) => a + b, 0) / trimmed.length;
+        sim.phase = "LAP_HOLD_LOCK";
+        sim.carPhase = "RUN";
+        sim.maxAbsErr = 0;
+        logLine(`STATE=1 VALID=1：9 帧锁点 x_ref=${sim.targetCm.toFixed(2)} cm，MSPM0 发车`);
+        updateBadges();
+      }
+      return;
+    }
+
+    if ((sim.mode === "q4" || sim.mode === "q5" || sim.mode === "q6") && !sim.taskDone) {
+      const e = Math.abs(sim.xCm - sim.targetCm);
+      if (e > sim.maxAbsErr) sim.maxAbsErr = e;
+    }
+
+    if (sim.mode === "q3" && !sim.taskDone) {
+      if (sim.phase === "TO_PLUS5") {
+        sim.targetCm = 5.0;
+        const errP = Math.abs(sim.measX - 5.0);
+        if (errP < sim.plusReachErr) sim.plusReachErr = errP;
+        if (sim.measX >= 4.4) {
+          sim.plusReached = true;
+          sim.phase = "TO_MINUS5";
+          sim.targetCm = -5.0;
+          sim.holdBiasDeg = 0;
+          logLine(`到达 +5 cm 区 (minErr=${sim.plusReachErr.toFixed(2)} cm)，切换目标 -5.0 cm`);
+          updateBadges();
+        }
+      } else if (sim.phase === "TO_MINUS5") {
+        sim.targetCm = -5.0;
+        const errM = Math.abs(sim.measX + 5.0);
+        if (errM <= 0.85 && Math.abs(sim.estV) <= 2.4) {
+          sim.holdTimer += dtCtrl;
+          if (sim.holdTimer >= 0.30) {
+            sim.taskDone = true;
+            const within5 = sim.t <= 5.0;
+            const plusOk = sim.plusReached && sim.plusReachErr <= 1.0;
+            const finalOk = errM <= 1.0;
+            sim.taskPass = within5 && plusOk && finalOk;
+            sim.phase = sim.taskPass ? "DONE_PASS" : "DONE_FAIL";
+            sim.verdictText = `要求 3 ${sim.taskPass ? "PASS:1" : "PASS:0"} (${sim.t.toFixed(2)}s, err=${errM.toFixed(2)}cm)`;
+            logLine(`TASK3_DONE,T=${sim.t.toFixed(3)}s,PLUSOK:${plusOk?1:0},FINALOK:${finalOk?1:0},WITHIN_5S:${within5?1:0},PASS:${sim.taskPass?1:0}`);
+            updateBadges();
+          }
+        } else {
+          sim.holdTimer = Math.max(0, sim.holdTimer - dtCtrl * 0.5);
+        }
+      }
+      if (!sim.taskDone && sim.t >= 6.5) {
+        sim.taskDone = true; sim.taskPass = false; sim.phase = "TIMEOUT";
+        sim.verdictText = `要求 3 超时 (${sim.t.toFixed(2)}s)`;
+        logLine("TASK3_TIMEOUT：未在 5 s 内停稳于 -5 cm");
+        updateBadges();
+      }
+    }
+
+    const posErr = sim.targetCm - sim.measX;
+    const isDrivingHold = (sim.mode === "q4" || sim.mode === "q5" || sim.mode === "q6");
+    const kpEff = isDrivingHold ? sim.kp * 1.95 : sim.kp * 1.15;
+    const kvEff = isDrivingHold ? sim.kv * 1.65 : sim.kv * 1.15;
+    const maxSpd = (Math.abs(posErr) < 1.5 && Math.abs(sim.estV) < 2.0) ? 3.2 : 13.5;
+    const vRef = Math.max(-maxSpd, Math.min(maxSpd, kpEff * posErr));
+    const vErr = vRef - sim.estV;
+    let cmdDeg = -(kvEff * vErr - 0.012 * sim.estA);
+    if (sim.mode === "q3" && sim.phase === "TO_PLUS5" && posErr > 1.4 && cmdDeg > 0) cmdDeg = 0;
+    if (Math.abs(vRef) > 0.15) cmdDeg -= 0.45 * Math.tanh(vRef / 0.8);
+
+    if (Math.abs(posErr) > 0.40 && Math.abs(sim.estV) < 1.2) {
+      sim.assistDeg = Math.max(-4.5, Math.min(4.5, sim.assistDeg + (posErr > 0 ? -1 : 1) * 12.0 * dtCtrl));
+    } else {
+      sim.assistDeg *= Math.max(0, 1 - 8.0 * dtCtrl);
+    }
+    cmdDeg += sim.assistDeg;
+
+    if (Math.abs(posErr) < 1.5 && Math.abs(sim.estV) < 1.2) {
+      sim.holdBiasDeg = Math.max(-1.5, Math.min(1.5, sim.holdBiasDeg + (-0.30 * posErr) * dtCtrl));
+    }
+    cmdDeg += sim.holdBiasDeg;
+    if (!isDrivingHold && Math.abs(posErr) < 2.0 && Math.abs(sim.estV) < 2.5) {
+      cmdDeg = Math.max(-4.5, Math.min(4.5, cmdDeg));
+    }
+    cmdDeg = Math.max(-8.0, Math.min(12.0, cmdDeg));
+    const rateLimit = (Math.sign(posErr) !== Math.sign(sim.estV) && Math.abs(sim.estV) > 2.0) ? 78.0 : 52.0;
+    const delta = Math.max(-rateLimit * dtCtrl, Math.min(rateLimit * dtCtrl, cmdDeg - sim.motorTargetDeg));
+    if (Math.abs(delta) > 0.06) sim.motorTargetDeg += delta;
+  }
+
+  function stepPhysics(dt) {
+    const subSteps = 4, h = dt / subSteps;
+    const visionPeriod = sim.visionProfile === "k230" ? 0.205 : (1.0 / 60.0);
+    sim.visionAccum += dt;
+    if (sim.visionAccum >= visionPeriod) {
+      const actualDt = sim.visionAccum;
+      sim.visionAccum = 0;
+      runVisionControllerStep(actualDt);
+    }
+    sim.rtspFrames += dt * 30.0;
+
+    for (let s = 0; s < subSteps; s++) {
+      sim.t += h;
+      updateCarMotion(h);
+      if (sim.extKickTimer > 0) {
+        sim.extKickTimer = Math.max(0, sim.extKickTimer - h);
+        if (sim.extKickTimer <= 0) sim.extKickCmS2 = 0;
+      }
+      const carInertialCmS2 = -(5.0 / 7.0) * (sim.carA / 10.0);
+      const curveJitter = sim.carPose.kappa > 0 && sim.carV > 20 ? 2.2 * Math.sin(sim.t * 5.2) : 0;
+      sim.totalDisturbCmS2 = carInertialCmS2 + curveJitter + sim.extKickCmS2;
+
+      const mDiff = sim.motorTargetDeg - sim.motorDeg;
+      sim.motorDeg += Math.max(-220 * h, Math.min(220 * h, mDiff));
+      const kin = kinematics(sim.motorDeg);
+      const gCmS2 = 981.0;
+      const aNet = -(5.0 / 7.0) * gCmS2 * Math.sin(kin.thetaRad) + sim.totalDisturbCmS2;
+      const aStatic = (5.0 / 7.0) * gCmS2 * Math.sin(sim.stictionDeg * Math.PI / 180);
+
+      if (Math.abs(sim.vCmS) < 0.12 && Math.abs(aNet) <= aStatic) {
+        sim.vCmS = 0; sim.aCmS2 = 0;
+      } else {
+        const drag = Math.sign(sim.vCmS) * 0.55 * aStatic + 0.18 * sim.vCmS;
+        sim.aCmS2 = aNet - drag;
+        sim.vCmS += sim.aCmS2 * h;
+        sim.xCm += sim.vCmS * h;
+      }
+      if (sim.xCm > 11.6) { sim.xCm = 11.6; sim.vCmS = -Math.abs(sim.vCmS) * 0.25; }
+      if (sim.xCm < -11.6) { sim.xCm = -11.6; sim.vCmS = Math.abs(sim.vCmS) * 0.25; }
+    }
+
+    sim.history.push({
+      t: sim.t, x: sim.xCm, ref: sim.targetCm,
+      phi: sim.motorDeg, dist: Math.max(-10, Math.min(10, sim.totalDisturbCmS2 * 0.35))
+    });
+    if (sim.history.length > 600) sim.history.shift();
+  }
+
+  // =========================================================================
+  // 4. Full-Viewport 3D Renderer (Segmented Pipe -> Ball Never Vanishes + Anti-Overlap Labels)
+  // =========================================================================
+  const canvas3d = document.getElementById("view3d");
+  const ctx3d = canvas3d.getContext("2d");
+
+  let activeCamMode = "iso";
+  const cam = { yaw: -0.60, pitch: 0.38, dist: 505, target: [0, 0, 122] };
+  const PRESETS = {
+    iso:   { yaw: -0.60, pitch: 0.38, dist: 505, follow: true },
+    track: { yaw: -Math.PI / 2, pitch: 1.22, dist: 2150, follow: false },
+    side:  { yaw: -Math.PI / 2, pitch: 0.12, dist: 455, follow: true },
+    top:   { yaw: -Math.PI / 2, pitch: 1.46, dist: 485, follow: true },
+    front: { yaw: 0.04, pitch: 0.18, dist: 470, follow: true }
+  };
+
+  let dragging = false, lastMX = 0, lastMY = 0;
+  canvas3d.addEventListener("pointerdown", e => {
+    dragging = true; lastMX = e.clientX; lastMY = e.clientY;
+    canvas3d.setPointerCapture(e.pointerId);
+  });
+  canvas3d.addEventListener("pointermove", e => {
+    if (!dragging) return;
+    cam.yaw += (e.clientX - lastMX) * 0.008;
+    cam.pitch = Math.max(0.04, Math.min(1.52, cam.pitch + (e.clientY - lastMY) * 0.008));
+    lastMX = e.clientX; lastMY = e.clientY;
+  });
+  canvas3d.addEventListener("pointerup", () => { dragging = false; });
+  canvas3d.addEventListener("wheel", e => {
+    e.preventDefault();
+    cam.dist = Math.max(240, Math.min(3400, cam.dist + e.deltaY * 0.55));
+  }, { passive: false });
+
+  function makeProjector(w, h) {
+    const preset = PRESETS[activeCamMode] || PRESETS.iso;
+    if (preset.follow) {
+      cam.target[0] = sim.carPose.x;
+      cam.target[1] = sim.carPose.y;
+      cam.target[2] = 122;
+    } else {
+      cam.target[0] = 0; cam.target[1] = 0; cam.target[2] = 20;
+    }
+    const worldYaw = preset.follow ? (cam.yaw + sim.carPose.yaw) : cam.yaw;
+    const cy = Math.cos(worldYaw), sy = Math.sin(worldYaw);
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const fov = Math.min(w, h) * 1.16;
+    const eye = [
+      cam.target[0] + cam.dist * cp * cy,
+      cam.target[1] + cam.dist * cp * sy,
+      cam.target[2] + cam.dist * sp
+    ];
+    const fx = cam.target[0] - eye[0], fy = cam.target[1] - eye[1], fz = cam.target[2] - eye[2];
+    const fl = Math.hypot(fx, fy, fz);
+    const f = [fx / fl, fy / fl, fz / fl];
+    const rx0 = f[1], ry0 = -f[0], rl = Math.hypot(rx0, ry0) || 1;
+    const r = [rx0 / rl, ry0 / rl, 0];
+    const u = [
+      r[1] * f[2] - r[2] * f[1],
+      r[2] * f[0] - r[0] * f[2],
+      r[0] * f[1] - r[1] * f[0]
+    ];
+    return {
+      eye,
+      proj(p) {
+        const dx = p[0] - eye[0], dy = p[1] - eye[1], dz = p[2] - eye[2];
+        const z = dx * f[0] + dy * f[1] + dz * f[2];
+        const x = dx * r[0] + dy * r[1] + dz * r[2];
+        const y = dx * u[0] + dy * u[1] + dz * u[2];
+        const scale = fov / Math.max(40, z);
+        return [w * 0.5 + x * scale, h * 0.52 - y * scale, z, scale];
+      }
+    };
+  }
+
+  function toWorld(lx, ly, lz) {
+    const c = Math.cos(sim.carPose.yaw), s = Math.sin(sim.carPose.yaw);
+    return [sim.carPose.x + lx * c - ly * s, sim.carPose.y + lx * s + ly * c, lz];
+  }
+
+  function shadeColor(rgb, n) {
+    const lx = 0.36, ly = -0.34, lz = 0.87;
+    const dot = Math.max(0, n[0] * lx + n[1] * ly + n[2] * lz);
+    const k = 0.54 + 0.46 * dot;
+    return `rgb(${Math.min(255, Math.round(rgb[0] * k))},${Math.min(255, Math.round(rgb[1] * k))},${Math.min(255, Math.round(rgb[2] * k))})`;
+  }
+
+  function addCarBox(faces, cx, cy, cz, sx, sy, sz, rgb, rotY = 0, pivot = null, stroke = "rgba(16,32,58,0.14)") {
+    const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+    const verts = [
+      [-hx, -hy, -hz], [hx, -hy, -hz], [hx, hy, -hz], [-hx, hy, -hz],
+      [-hx, -hy,  hz], [hx, -hy,  hz], [hx, hy,  hz], [-hx, hy,  hz]
+    ].map(([x, y, z]) => {
+      let lx = cx + x, ly = cy + y, lz = cz + z;
+      if (rotY !== 0 && pivot) {
+        const dx = lx - pivot[0], dz = lz - pivot[2];
+        const c = Math.cos(rotY), s = Math.sin(rotY);
+        lx = pivot[0] + dx * c - dz * s;
+        lz = pivot[2] + dx * s + dz * c;
+      }
+      return toWorld(lx, ly, lz);
+    });
+    const quads = [[4,5,6,7],[0,3,2,1],[0,1,5,4],[2,3,7,6],[1,2,6,5],[3,0,4,7]];
+    for (const q of quads) faces.push({ pts: q.map(i => verts[i]), rgb, stroke });
+  }
+
+  function addCarCylY(faces, cx, cy, cz, r, len, rgb, segs = 12) {
+    const y0 = cy - len / 2, y1 = cy + len / 2;
+    const ring0 = [], ring1 = [];
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      ring0.push(toWorld(cx + r * Math.cos(a), y0, cz + r * Math.sin(a)));
+      ring1.push(toWorld(cx + r * Math.cos(a), y1, cz + r * Math.sin(a)));
+    }
+    for (let i = 0; i < segs; i++) {
+      const j = (i + 1) % segs;
+      faces.push({ pts: [ring0[i], ring0[j], ring1[j], ring1[i]], rgb, stroke: "rgba(16,32,58,0.12)" });
+    }
+    faces.push({ pts: [...ring0].reverse(), rgb, stroke: "rgba(16,32,58,0.18)" });
+    faces.push({ pts: ring1, rgb, stroke: "rgba(16,32,58,0.18)" });
+  }
+
+  function addCarCylZ(faces, cx, cy, z0, z1, r, rgb, segs = 10) {
+    const ring0 = [], ring1 = [];
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      ring0.push(toWorld(cx + r * Math.cos(a), cy + r * Math.sin(a), z0));
+      ring1.push(toWorld(cx + r * Math.cos(a), cy + r * Math.sin(a), z1));
+    }
+    for (let i = 0; i < segs; i++) {
+      const j = (i + 1) % segs;
+      faces.push({ pts: [ring0[i], ring0[j], ring1[j], ring1[i]], rgb, stroke: "rgba(16,32,58,0.12)" });
+    }
+    faces.push({ pts: ring1, rgb, stroke: "rgba(16,32,58,0.16)" });
+  }
+
+  function addCarLinkXZ(faces, x0, z0, x1, z1, y0, y1, halfW, rgb) {
+    const dx = x1 - x0, dz = z1 - z0;
+    const len = Math.hypot(dx, dz) || 1;
+    const nx = (-dz / len) * halfW, nz = (dx / len) * halfW;
+    const ex = (dx / len) * halfW, ez = (dz / len) * halfW;
+    const p = [
+      [x0 - ex + nx, z0 - ez + nz], [x1 + ex + nx, z1 + ez + nz],
+      [x1 + ex - nx, z1 + ez - nz], [x0 - ex - nx, z0 - ez - nz]
+    ];
+    const v0 = p.map(([x, z]) => toWorld(x, y0, z));
+    const v1 = p.map(([x, z]) => toWorld(x, y1, z));
+    faces.push({ pts: [v0[0], v0[1], v0[2], v0[3]], rgb, stroke: "rgba(255,255,255,0.2)" });
+    faces.push({ pts: [v1[3], v1[2], v1[1], v1[0]], rgb, stroke: "rgba(16,32,58,0.2)" });
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      faces.push({ pts: [v0[j], v0[i], v1[i], v1[j]], rgb, stroke: "rgba(16,32,58,0.16)" });
+    }
+  }
+
+  function drawTrackMat(proj) {
+    const mat = [[-1600,-850,0],[1600,-850,0],[1600,850,0],[-1600,850,0]].map(p => proj.proj(p));
+    ctx3d.fillStyle = "#ffffff";
+    ctx3d.strokeStyle = "#cbdcf2";
+    ctx3d.lineWidth = 1.5;
+    ctx3d.beginPath();
+    ctx3d.moveTo(mat[0][0], mat[0][1]);
+    for (let i = 1; i < 4; i++) ctx3d.lineTo(mat[i][0], mat[i][1]);
+    ctx3d.closePath(); ctx3d.fill(); ctx3d.stroke();
+
+    ctx3d.strokeStyle = "rgba(27, 79, 216, 0.065)";
+    ctx3d.lineWidth = 1;
+    for (let gx = -1500; gx <= 1500; gx += 250) {
+      const a = proj.proj([gx,-850,0.2]), b = proj.proj([gx,850,0.2]);
+      if (a[2] > 50 && b[2] > 50) { ctx3d.beginPath(); ctx3d.moveTo(a[0], a[1]); ctx3d.lineTo(b[0], b[1]); ctx3d.stroke(); }
+    }
+    for (let gy = -750; gy <= 750; gy += 250) {
+      const a = proj.proj([-1600,gy,0.2]), b = proj.proj([1600,gy,0.2]);
+      if (a[2] > 50 && b[2] > 50) { ctx3d.beginPath(); ctx3d.moveTo(a[0], a[1]); ctx3d.lineTo(b[0], b[1]); ctx3d.stroke(); }
+    }
+
+    const N = 120;
+    ctx3d.strokeStyle = "#16253b";
+    ctx3d.lineWidth = Math.max(2.5, Math.min(10, 4200 / cam.dist));
+    ctx3d.beginPath();
+    for (let i = 0; i <= N; i++) {
+      const pt = sampleTrack((i / N) * TRACK.totalLen);
+      const p = proj.proj([pt.x, pt.y, 0.5]);
+      if (i === 0) ctx3d.moveTo(p[0], p[1]); else ctx3d.lineTo(p[0], p[1]);
+    }
+    ctx3d.closePath(); ctx3d.stroke();
+
+    if (sim.carS > 10) {
+      ctx3d.strokeStyle = "rgba(27, 79, 216, 0.72)";
+      ctx3d.lineWidth = Math.max(2, Math.min(6, 2600 / cam.dist));
+      ctx3d.beginPath();
+      const steps = Math.max(8, Math.round((sim.carS / TRACK.totalLen) * 100));
+      for (let i = 0; i <= steps; i++) {
+        const pt = sampleTrack((i / steps) * sim.carS);
+        const p = proj.proj([pt.x, pt.y, 0.8]);
+        if (i === 0) ctx3d.moveTo(p[0], p[1]); else ctx3d.lineTo(p[0], p[1]);
+      }
+      ctx3d.stroke();
+    }
+
+    const a1 = proj.proj([-750,-560,0.6]), a2 = proj.proj([-750,-440,0.6]);
+    ctx3d.strokeStyle = "#c8431b";
+    ctx3d.lineWidth = Math.max(2.5, Math.min(6, 2800 / cam.dist));
+    ctx3d.beginPath(); ctx3d.moveTo(a1[0], a1[1]); ctx3d.lineTo(a2[0], a2[1]); ctx3d.stroke();
+
+    const stations = [
+      { name: "A 起止点", p: [-750, -615, 2] },
+      { name: "B", p: [750, -615, 2] },
+      { name: "C", p: [750, 615, 2] },
+      { name: "D", p: [-750, 615, 2] }
+    ];
+    ctx3d.font = "600 12px 'PingFang SC', 'Microsoft YaHei', sans-serif";
+    for (const st of stations) {
+      const sp = proj.proj(st.p);
+      if (sp[2] < 80) continue;
+      ctx3d.fillStyle = st.name.startsWith("A") ? "#c8431b" : "#1b4fd8";
+      ctx3d.fillText(st.name, sp[0] - 12, sp[1]);
+    }
+  }
+
+  function draw3dK230ScreenOverlay(proj, ky, isControl) {
+    const z = GEOM.gantryTopZ + 15.2;
+    const x0 = GEOM.gantryX - 35, x1 = GEOM.gantryX + 35;
+    const y0 = ky - 24, y1 = ky + 24;
+    const corners = [
+      proj.proj(toWorld(x0,y0,z)), proj.proj(toWorld(x1,y0,z)),
+      proj.proj(toWorld(x1,y1,z)), proj.proj(toWorld(x0,y1,z))
+    ];
+    if (corners.some(c => c[2] < 50)) return;
+    ctx3d.fillStyle = "#0d1626";
+    ctx3d.beginPath();
+    ctx3d.moveTo(corners[0][0], corners[0][1]);
+    for (let i = 1; i < 4; i++) ctx3d.lineTo(corners[i][0], corners[i][1]);
+    ctx3d.closePath(); ctx3d.fill();
+
+    const g = [
+      proj.proj(toWorld(x0+5, ky-7, z+0.3)), proj.proj(toWorld(x1-5, ky-7, z+0.3)),
+      proj.proj(toWorld(x1-5, ky+7, z+0.3)), proj.proj(toWorld(x0+5, ky+7, z+0.3))
+    ];
+    ctx3d.fillStyle = "#22c55e";
+    ctx3d.beginPath();
+    ctx3d.moveTo(g[0][0], g[0][1]);
+    for (let i = 1; i < 4; i++) ctx3d.lineTo(g[i][0], g[i][1]);
+    ctx3d.closePath(); ctx3d.fill();
+
+    const bx = GEOM.gantryX + (sim.xCm / 12.5) * 29;
+    const bp = proj.proj(toWorld(bx, ky, z + 0.6));
+    const r = Math.max(2.2, 3.5 * bp[3]);
+    ctx3d.fillStyle = "#ffffff";
+    ctx3d.beginPath(); ctx3d.arc(bp[0], bp[1], r, 0, Math.PI * 2); ctx3d.fill();
+    if (isControl) {
+      ctx3d.strokeStyle = "#facc15";
+      ctx3d.lineWidth = 1.6;
+      ctx3d.beginPath(); ctx3d.arc(bp[0], bp[1], r * 1.55, 0, Math.PI * 2); ctx3d.stroke();
+    } else {
+      const rp = proj.proj(toWorld(x1 - 10, y0 + 7, z + 0.6));
+      ctx3d.fillStyle = "#ef4444";
+      ctx3d.beginPath(); ctx3d.arc(rp[0], rp[1], Math.max(2, 2.5 * rp[3]), 0, Math.PI * 2); ctx3d.fill();
+    }
+  }
+
+  // Automatic 2D anti-overlap hardware label layout — NEVER collides at any 360° orbit angle!
+  function drawHardwareLabels(proj, kin, w, h) {
+    if (!sim.showLabels || activeCamMode === "track") return;
+    const raw = [
+      { text: "01科技 K230 #1（视觉闭环控制）", p: toWorld(GEOM.gantryX, -44, GEOM.gantryTopZ + 16) },
+      { text: "01科技 K230 #2（独立无线图传）", p: toWorld(GEOM.gantryX,  44, GEOM.gantryTopZ + 16) },
+      { text: "250 mm PPR 绿槽管与 Ø10 mm 钢球", p: toWorld(-25, 0, Z_PIPE_NEUTRAL + 6) },
+      { text: "后置不锈钢合页支点", p: toWorld(GEOM.xPivot, 0, Z_PIPE_NEUTRAL - 14) },
+      { text: "立创·天猛星 MSPM0G3507", p: toWorld(-22, 4, GEOM.deckTopZ + 18) },
+      { text: "张大头 X42S 闭环步进（Emm_V5）", p: toWorld(GEOM.xMotor, 24, GEOM.zMotor + 18) },
+      { text: "四连杆机构（L1=35 / L2=55.5 mm）", p: toWorld(kin.xCrank, -34, kin.zCrank) },
+      { text: "轮趣单层三轮底盘（320×240 mm）", p: toWorld(45, -100, GEOM.deckZ) }
+    ];
+
+    ctx3d.font = "500 11.5px 'PingFang SC', 'Microsoft YaHei', sans-serif";
+    const carCenter = proj.proj(toWorld(0, 0, 115));
+    const cx = carCenter[0];
+    const leftItems = [], rightItems = [];
+
+    for (const item of raw) {
+      const sp = proj.proj(item.p);
+      if (sp[2] < 60) continue;
+      const entry = { text: item.text, ax: sp[0], ay: sp[1], tw: ctx3d.measureText(item.text).width };
+      if (sp[0] < cx) leftItems.push(entry); else rightItems.push(entry);
+    }
+
+    const minY = 66, maxY = h - 86, minGap = 28;
+    function layoutColumn(list, isLeft) {
+      list.sort((a, b) => a.ay - b.ay);
+      let yCursor = minY;
+      for (const it of list) {
+        it.ly = Math.max(yCursor, Math.min(maxY, it.ay));
+        yCursor = it.ly + minGap;
+      }
+      // Pull upward if overflowed bottom
+      if (list.length > 0 && list[list.length - 1].ly > maxY) {
+        let revY = maxY;
+        for (let i = list.length - 1; i >= 0; i--) {
+          list[i].ly = Math.min(list[i].ly, revY);
+          revY = list[i].ly - minGap;
+        }
+      }
+      // Compute clean margin X outside the car silhouette
+      const marginX = isLeft
+        ? Math.max(24, Math.min(cx - 210, w * 0.24))
+        : Math.min(w - 24, Math.max(cx + 210, w * 0.76));
+
+      for (const it of list) {
+        const rw = it.tw + 14, bh = 21;
+        const rx = isLeft ? Math.max(18, marginX - rw) : Math.min(w - rw - 18, marginX);
+        const lineEndX = isLeft ? (rx + rw) : rx;
+        const elbowX = isLeft ? Math.min(it.ax - 16, lineEndX + 26) : Math.max(it.ax + 16, lineEndX - 26);
+
+        ctx3d.strokeStyle = "rgba(27, 79, 216, 0.56)";
+        ctx3d.lineWidth = 1;
+        ctx3d.beginPath();
+        ctx3d.moveTo(it.ax, it.ay);
+        ctx3d.lineTo(elbowX, it.ly);
+        ctx3d.lineTo(lineEndX, it.ly);
+        ctx3d.stroke();
+
+        ctx3d.fillStyle = "#1b4fd8";
+        ctx3d.beginPath(); ctx3d.arc(it.ax, it.ay, 2.8, 0, Math.PI * 2); ctx3d.fill();
+
+        ctx3d.fillStyle = "rgba(255, 255, 255, 0.94)";
+        ctx3d.strokeStyle = "#c4d7ef";
+        ctx3d.lineWidth = 1;
+        ctx3d.fillRect(rx, it.ly - bh / 2, rw, bh);
+        ctx3d.strokeRect(rx, it.ly - bh / 2, rw, bh);
+
+        ctx3d.fillStyle = "#10203a";
+        ctx3d.fillText(it.text, rx + 7, it.ly + 4);
+      }
+    }
+
+    layoutColumn(leftItems, true);
+    layoutColumn(rightItems, false);
+  }
+
+  function render3D() {
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas3d.clientWidth, h = canvas3d.clientHeight;
+    if (canvas3d.width !== Math.round(w * dpr) || canvas3d.height !== Math.round(h * dpr)) {
+      canvas3d.width = Math.round(w * dpr);
+      canvas3d.height = Math.round(h * dpr);
+    }
+    ctx3d.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx3d.clearRect(0, 0, w, h);
+
+    const proj = makeProjector(w, h);
+    const kin = kinematics(sim.motorDeg);
+    drawTrackMat(proj);
+
+    const faces = [];
+    const nx = 4, ny = 3, dx = GEOM.chassisL / nx, dy = GEOM.chassisW / ny;
+    for (let ix = 0; ix < nx; ix++) {
+      for (let iy = 0; iy < ny; iy++) {
+        if (ix === 0 && (iy === 0 || iy === 2)) continue;
+        addCarBox(faces, -GEOM.chassisL / 2 + (ix + 0.5) * dx, -GEOM.chassisW / 2 + (iy + 0.5) * dy, GEOM.deckZ, dx, dy, 3, [44, 54, 70]);
+      }
+    }
+    addCarCylY(faces, GEOM.wheelX, GEOM.wheelY, GEOM.wheelR, GEOM.wheelR, 27, [36, 42, 52], 14);
+    addCarCylY(faces, GEOM.wheelX, -GEOM.wheelY, GEOM.wheelR, GEOM.wheelR, 27, [36, 42, 52], 14);
+    addCarCylY(faces, GEOM.casterX, 0, GEOM.casterR, GEOM.casterR, 12, [58, 66, 78], 10);
+    addCarBox(faces, 85, 0, 14, 18, 110, 4, [27, 79, 216]);
+
+    const dz = GEOM.deckTopZ;
+    addCarBox(faces, -18, 4, dz + 8.8, 96, 74, 2, [27, 79, 216]);
+    addCarBox(faces, -22, 4, dz + 16.4, 62, 34, 2, [242, 246, 251]);
+    addCarBox(faces, -52, 30, dz + 12.0, 22, 16, 3, [16, 26, 42]);
+    addCarBox(faces, 15, -21, dz + 12.0, 20, 18, 4, [200, 67, 27]);
+    addCarBox(faces, -102, -56, dz + 10, 68, 42, 20, [34, 98, 214]);
+    addCarBox(faces, 38, 80, dz + 9, 60, 40, 18, [226, 232, 240]);
+    addCarBox(faces, 40, -72, dz + 6, 44, 32, 12, [22, 138, 73]);
+
+    addCarBox(faces, GEOM.xMotor, 14, dz + 2, 52, 44, 4, [30, 41, 59]);
+    addCarBox(faces, GEOM.xMotor, -6, dz + 29, 52, 4, 50, [30, 41, 59]);
+    addCarBox(faces, GEOM.xMotor, 20, GEOM.zMotor, 42.3, 48, 42.3, [51, 65, 85]);
+    addCarBox(faces, GEOM.xMotor, 51, GEOM.zMotor, 40, 14, 40, [30, 41, 59]);
+    addCarBox(faces, GEOM.xMotor, 51, GEOM.zMotor + 24, 22, 10, 8, [242, 246, 251]);
+    addCarCylY(faces, GEOM.xMotor, -17, GEOM.zMotor, 13, 18, [202, 212, 224], 14);
+
+    addCarLinkXZ(faces, GEOM.xMotor, GEOM.zMotor, kin.xCrank, kin.zCrank, -31, -26, 7.5, [28, 39, 56]);
+    addCarLinkXZ(faces, kin.xCrank, kin.zCrank, kin.xCap, kin.zCap, -36, -31, 5.5, [52, 66, 86]);
+    addCarCylY(faces, kin.xCrank, -31, kin.zCrank, 2.5, 13, [226, 232, 240], 8);
+    addCarCylY(faces, kin.xCap, -26, kin.zCap, 2.5, 22, [226, 232, 240], 8);
+
+    addCarCylZ(faces, GEOM.xPivot, 0, dz, dz + 5, 15, [202, 212, 224], 12);
+    addCarCylZ(faces, GEOM.xPivot, 0, dz + 5, Z_PIPE_NEUTRAL - 14, 5, [202, 212, 224], 10);
+    addCarBox(faces, GEOM.xPivot + 11, 0, Z_PIPE_NEUTRAL - 12, 22, 34, 4, [186, 198, 214]);
+
+    // 10-segment 250 mm PPR pipe (25 mm each) -> eliminates painter's z-occlusion so ball NEVER disappears!
+    const pivotPt = [GEOM.xPivot, 0, Z_PIPE_NEUTRAL];
+    const beamRotY = -kin.thetaRad;
+    const pipeSegs = 10;
+    const segLen = GEOM.beamLength / pipeSegs;
+    for (let i = 0; i < pipeSegs; i++) {
+      const sx = GEOM.xPivot + (i + 0.5) * segLen;
+      addCarBox(faces, sx, 0, Z_PIPE_NEUTRAL - 6.5, segLen + 0.3, 20, 7, [248, 250, 252], beamRotY, pivotPt, null);
+      addCarBox(faces, sx, -8.5, Z_PIPE_NEUTRAL - 1.5, segLen + 0.3, 2.8, 6.5, [248, 250, 252], beamRotY, pivotPt, null);
+      addCarBox(faces, sx,  8.5, Z_PIPE_NEUTRAL - 1.5, segLen + 0.3, 2.8, 6.5, [248, 250, 252], beamRotY, pivotPt, null);
+      addCarBox(faces, sx, 0, Z_PIPE_NEUTRAL - 2.8, segLen + 0.3, 13.8, 1.2, [28, 174, 86], beamRotY, pivotPt, null);
+      if (i > 0 && i < pipeSegs - 1) {
+        addCarBox(faces, sx, 13.5, Z_PIPE_NEUTRAL + 2.0, segLen + 0.2, 9, 1.2, [248, 246, 232], beamRotY, pivotPt, "rgba(16,32,58,0.08)");
+      }
+    }
+    // White 3D-printed front end-cap + hinge lug
+    addCarBox(faces, GEOM.xCapPin, 0, Z_PIPE_NEUTRAL, 20, 26, 24, [242, 246, 250], beamRotY, pivotPt);
+    addCarBox(faces, GEOM.xCapPin, -21, (Z_PIPE_NEUTRAL + NEUTRAL.zCap) / 2 - 2, 14, 16, 24, [242, 246, 250], beamRotY, pivotPt);
+
+    // Overhead Dual-K230 Camera Gantry
+    addCarCylZ(faces, GEOM.gantryX,  98, dz, dz + 6, 16, [242, 246, 250], 12);
+    addCarCylZ(faces, GEOM.gantryX,  98, dz + 6, GEOM.gantryTopZ, 10, [248, 250, 252], 12);
+    addCarCylZ(faces, GEOM.gantryX, -98, dz, dz + 5, 15, [202, 212, 224], 12);
+    addCarCylZ(faces, GEOM.gantryX, -98, dz + 5, GEOM.gantryTopZ, 4.5, [202, 212, 224], 10);
+    addCarBox(faces, GEOM.gantryX, 0, GEOM.gantryTopZ + 2, 24, 224, 4, [28, 39, 56]);
+    for (const ky of [-36, 36]) {
+      addCarBox(faces, GEOM.gantryX, ky, GEOM.gantryTopZ + 8, 84, 62, 8, [27, 62, 148]);
+      addCarBox(faces, GEOM.gantryX, ky, GEOM.gantryTopZ + 13.5, 74, 52, 2.5, [13, 22, 38]);
+      addCarCylZ(faces, GEOM.gantryX, ky, GEOM.gantryTopZ - 14, GEOM.gantryTopZ, 8.5, [28, 39, 56], 10);
+    }
+
+    // Steel ball true position, vision-captured circle (measX), and transverse target bar (targetCm)
+    const sFromPivotMm = 125.0 + sim.xCm * 10.0;
+    const ballWorld = toWorld(
+      GEOM.xPivot + sFromPivotMm * Math.cos(kin.thetaRad) - 2.6 * Math.sin(kin.thetaRad), 0,
+      Z_PIPE_NEUTRAL + sFromPivotMm * Math.sin(kin.thetaRad) + 2.6 * Math.cos(kin.thetaRad)
+    );
+    const sMeasMm = 125.0 + sim.measX * 10.0;
+    const measWorld = toWorld(
+      GEOM.xPivot + sMeasMm * Math.cos(kin.thetaRad) - 2.6 * Math.sin(kin.thetaRad), 0,
+      Z_PIPE_NEUTRAL + sMeasMm * Math.sin(kin.thetaRad) + 2.6 * Math.cos(kin.thetaRad)
+    );
+    const sTargetMm = 125.0 + sim.targetCm * 10.0;
+    const targetLineA = toWorld(
+      GEOM.xPivot + sTargetMm * Math.cos(kin.thetaRad) - 3.6 * Math.sin(kin.thetaRad), -12.5,
+      Z_PIPE_NEUTRAL + sTargetMm * Math.sin(kin.thetaRad) + 3.6 * Math.cos(kin.thetaRad)
+    );
+    const targetLineB = toWorld(
+      GEOM.xPivot + sTargetMm * Math.cos(kin.thetaRad) - 3.6 * Math.sin(kin.thetaRad), 12.5,
+      Z_PIPE_NEUTRAL + sTargetMm * Math.sin(kin.thetaRad) + 3.6 * Math.cos(kin.thetaRad)
+    );
+    // ±1 cm pass tolerance transverse tick lines across the green trough
+    const makeCrossLine = (cmVal, halfY) => {
+      const sm = 125.0 + cmVal * 10.0;
+      const zOff = 3.2;
+      return [
+        toWorld(GEOM.xPivot + sm * Math.cos(kin.thetaRad) - zOff * Math.sin(kin.thetaRad), -halfY,
+                Z_PIPE_NEUTRAL + sm * Math.sin(kin.thetaRad) + zOff * Math.cos(kin.thetaRad)),
+        toWorld(GEOM.xPivot + sm * Math.cos(kin.thetaRad) - zOff * Math.sin(kin.thetaRad), halfY,
+                Z_PIPE_NEUTRAL + sm * Math.sin(kin.thetaRad) + zOff * Math.cos(kin.thetaRad))
+      ];
+    };
+    const bandMinus = makeCrossLine(sim.targetCm - 1.0, 9.5);
+    const bandPlus  = makeCrossLine(sim.targetCm + 1.0, 9.5);
+
+    const drawList = [];
+    for (const f of faces) {
+      const p0 = f.pts[0], p1 = f.pts[1], p2 = f.pts[2];
+      const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+      const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      nx /= nl; ny /= nl; nz /= nl;
+      const cx = (p0[0] + p2[0]) * 0.5, cy = (p0[1] + p2[1]) * 0.5, cz = (p0[2] + p2[2]) * 0.5;
+      const toCam = (proj.eye[0] - cx) * nx + (proj.eye[1] - cy) * ny + (proj.eye[2] - cz) * nz;
+      if (toCam < -0.05) continue;
+      const projected = f.pts.map(pt => proj.proj(pt));
+      const avgZ = projected.reduce((a, p) => a + p[2], 0) / projected.length;
+      drawList.push({ type: "poly", z: avgZ, pts: projected, fill: shadeColor(f.rgb, [nx, ny, nz]), stroke: f.stroke });
+    }
+
+    // With 25 mm pipe segments + foreground bias, target line, steel ball & Hough capture ring stay 100% clear
+    const bp = proj.proj(ballWorld);
+    const mp = proj.proj(measWorld);
+    const tlA = proj.proj(targetLineA), tlB = proj.proj(targetLineB);
+    const bmA = proj.proj(bandMinus[0]), bmB = proj.proj(bandMinus[1]);
+    const bpA = proj.proj(bandPlus[0]),  bpB = proj.proj(bandPlus[1]);
+
+    drawList.push({
+      type: "targetLine",
+      z: Math.min(tlA[2], tlB[2]) - 15.0,
+      a: tlA, b: tlB, bmA, bmB, bpA, bpB
+    });
+    drawList.push({ type: "ball", z: bp[2] - 16.0, x: bp[0], y: bp[1], r: Math.max(4.0, GEOM.ballR * bp[3]) });
+    drawList.push({ type: "captureRing", z: mp[2] - 17.5, x: mp[0], y: mp[1], r: Math.max(6.2, (GEOM.ballR + 2.6) * mp[3]) });
+    drawList.sort((a, b) => b.z - a.z);
+
+    for (const item of drawList) {
+      if (item.type === "poly") {
+        ctx3d.beginPath();
+        ctx3d.moveTo(item.pts[0][0], item.pts[0][1]);
+        for (let i = 1; i < item.pts.length; i++) ctx3d.lineTo(item.pts[i][0], item.pts[i][1]);
+        ctx3d.closePath();
+        ctx3d.fillStyle = item.fill;
+        ctx3d.fill();
+        if (item.stroke) { ctx3d.strokeStyle = item.stroke; ctx3d.lineWidth = 0.6; ctx3d.stroke(); }
+      } else if (item.type === "targetLine" && sim.mode !== "manual" && sim.mode !== "q2") {
+        // Subtle ±1 cm pass zone boundary lines
+        ctx3d.strokeStyle = "rgba(22, 138, 73, 0.72)";
+        ctx3d.lineWidth = 1.4;
+        ctx3d.setLineDash([3, 2]);
+        ctx3d.beginPath();
+        ctx3d.moveTo(item.bmA[0], item.bmA[1]); ctx3d.lineTo(item.bmB[0], item.bmB[1]);
+        ctx3d.moveTo(item.bpA[0], item.bpA[1]); ctx3d.lineTo(item.bpB[0], item.bpB[1]);
+        ctx3d.stroke();
+        ctx3d.setLineDash([]);
+        // Crisp bold orange transverse target line across pipe
+        ctx3d.strokeStyle = "#ea580c";
+        ctx3d.lineWidth = 2.8;
+        ctx3d.beginPath();
+        ctx3d.moveTo(item.a[0], item.a[1]);
+        ctx3d.lineTo(item.b[0], item.b[1]);
+        ctx3d.stroke();
+      } else if (item.type === "ball") {
+        const grad = ctx3d.createRadialGradient(
+          item.x - item.r * 0.35, item.y - item.r * 0.35, item.r * 0.1, item.x, item.y, item.r
+        );
+        grad.addColorStop(0, "#ffffff");
+        grad.addColorStop(0.32, "#e2e8f0");
+        grad.addColorStop(0.82, "#475569");
+        grad.addColorStop(1, "#0f172a");
+        ctx3d.fillStyle = grad;
+        ctx3d.beginPath(); ctx3d.arc(item.x, item.y, item.r, 0, Math.PI * 2); ctx3d.fill();
+        ctx3d.strokeStyle = "rgba(15, 23, 42, 0.35)";
+        ctx3d.lineWidth = 0.7;
+        ctx3d.stroke();
+      } else if (item.type === "captureRing" && sim.mode !== "q2") {
+        // Responsive yellow Hough vision-capture reticle tracking the steel ball
+        ctx3d.strokeStyle = "#eab308";
+        ctx3d.lineWidth = 2.1;
+        ctx3d.beginPath();
+        ctx3d.arc(item.x, item.y, item.r, 0, Math.PI * 2);
+        ctx3d.stroke();
+        // Tiny crosshair ticks on the yellow capture circle
+        const t = Math.max(2.5, item.r * 0.28);
+        ctx3d.beginPath();
+        ctx3d.moveTo(item.x - item.r - t, item.y); ctx3d.lineTo(item.x - item.r + 1, item.y);
+        ctx3d.moveTo(item.x + item.r - 1, item.y); ctx3d.lineTo(item.x + item.r + t, item.y);
+        ctx3d.moveTo(item.x, item.y - item.r - t); ctx3d.lineTo(item.x, item.y - item.r + 1);
+        ctx3d.moveTo(item.x, item.y + item.r - 1); ctx3d.lineTo(item.x, item.y + item.r + t);
+        ctx3d.stroke();
+      }
+    }
+
+    draw3dK230ScreenOverlay(proj, -36, true);
+    draw3dK230ScreenOverlay(proj,  36, false);
+    drawHardwareLabels(proj, kin, w, h);
+
+    document.getElementById("kinematicsHud").innerHTML =
+      `电机转角 φ ${sim.motorDeg >= 0 ? "+" : ""}${sim.motorDeg.toFixed(2)}° (${kin.pulses} pulse) &nbsp;|&nbsp; 管道倾角 θ ${kin.thetaDeg >= 0 ? "+" : ""}${kin.thetaDeg.toFixed(2)}° &nbsp;|&nbsp; 四连杆减速 7.14:1<br/>` +
+      `赛道位置 ${sim.carPose.seg} (${(sim.carS / 1000).toFixed(2)} / 6.14 m) &nbsp;|&nbsp; 车速 ${(sim.carV / 1000).toFixed(2)} m/s &nbsp;|&nbsp; 球位 ${sim.xCm >= 0 ? "+" : ""}${sim.xCm.toFixed(2)} cm`;
+  }
+
+  // =========================================================================
+  // 5. Collapsible Side-Drawer Monitors & Oscilloscope
+  // =========================================================================
+  const drawerEl = document.getElementById("drawer");
+  const btnDrawer = document.getElementById("btnDrawer");
+  function setDrawerOpen(open) {
+    drawerEl.classList.toggle("collapsed", !open);
+    btnDrawer.classList.toggle("active", open);
+    btnDrawer.textContent = open ? "收起仪器栏" : "展开仪器栏";
+  }
+  btnDrawer.addEventListener("click", () => setDrawerOpen(drawerEl.classList.contains("collapsed")));
+
+  const v1 = document.getElementById("visionCanvas1").getContext("2d");
+  const v2 = document.getElementById("visionCanvas2").getContext("2d");
+
+  function drawPipeBase(ctx, w, h) {
+    ctx.fillStyle = "#0d1626";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#15803d";
+    ctx.fillRect(8, 22, w - 16, 24);
+    ctx.fillStyle = "#22c55e";
+    ctx.fillRect(8, 27, w - 16, 14);
+    ctx.fillStyle = "#f1f5f9";
+    ctx.fillRect(8, 48, w - 16, 10);
+    ctx.fillStyle = "#334155";
+    for (let cm = -10; cm <= 10; cm += 2.5) {
+      const px = w / 2 + (cm / 12.5) * (w / 2 - 10);
+      ctx.fillRect(px, 48, 1, cm % 5 === 0 ? 6 : 3);
+    }
+  }
+
+  function renderDualK230() {
+    if (drawerEl.classList.contains("collapsed")) return;
+    const w = 166, h = 76;
+    drawPipeBase(v1, w, h);
+    v1.strokeStyle = "#38bdf8";
+    v1.lineWidth = 1;
+    v1.strokeRect(6, 19, w - 12, 30);
+
+    if (sim.mode !== "manual" && sim.mode !== "q2") {
+      const tx = w / 2 + (sim.targetCm / 12.5) * (w / 2 - 10);
+      v1.strokeStyle = "#f59e0b";
+      v1.setLineDash([3, 2]);
+      v1.beginPath(); v1.moveTo(tx, 14); v1.lineTo(tx, 62); v1.stroke();
+      v1.setLineDash([]);
+    }
+    const bx = w / 2 + (sim.xCm / 12.5) * (w / 2 - 10);
+    v1.fillStyle = "#ffffff";
+    v1.beginPath(); v1.arc(bx, 34, 4.4, 0, Math.PI * 2); v1.fill();
+    const mx = w / 2 + (sim.measX / 12.5) * (w / 2 - 10);
+    v1.strokeStyle = "#facc15";
+    v1.lineWidth = 1.6;
+    v1.beginPath(); v1.arc(mx, 34, 7.0, 0, Math.PI * 2); v1.stroke();
+    v1.fillStyle = "#93c5fd";
+    v1.font = "9.5px Consolas, monospace";
+    v1.fillText(`x=${sim.measX >= 0 ? "+" : ""}${sim.measX.toFixed(2)}cm`, 6, 12);
+    v1.fillText(`phi=${sim.motorDeg >= 0 ? "+" : ""}${sim.motorDeg.toFixed(1)} deg`, 6, 70);
+    document.getElementById("v1Tag").textContent = sim.mode === "q2" ? "CAR_ONLY" : "HOUGH OK";
+
+    drawPipeBase(v2, w, h);
+    v2.fillStyle = "#ffffff";
+    v2.beginPath(); v2.arc(bx, 34, 4.4, 0, Math.PI * 2); v2.fill();
+    v2.fillStyle = "#ef4444";
+    v2.beginPath(); v2.arc(11, 9, 3, 0, Math.PI * 2); v2.fill();
+    v2.fillStyle = "#f8fafc";
+    v2.font = "9.5px Consolas, monospace";
+    v2.fillText(`RTSP T=${sim.t.toFixed(1)}s`, 18, 12);
+    v2.fillStyle = "#86efac";
+    v2.fillText(`720p@30fps F:${Math.floor(sim.rtspFrames)}`, 6, 70);
+    document.getElementById("v2Tag").textContent = `REC ${Math.floor(sim.rtspFrames)}f`;
+  }
+
+  const sCanvas = document.getElementById("scopeCanvas");
+  const sCtx = sCanvas.getContext("2d");
+
+  function renderScope() {
+    if (drawerEl.classList.contains("collapsed")) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = sCanvas.clientWidth, h = sCanvas.clientHeight;
+    if (w < 10 || h < 10) return;
+    if (sCanvas.width !== Math.round(w * dpr) || sCanvas.height !== Math.round(h * dpr)) {
+      sCanvas.width = Math.round(w * dpr);
+      sCanvas.height = Math.round(h * dpr);
+    }
+    sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    sCtx.fillStyle = "#fbfdff";
+    sCtx.fillRect(0, 0, w, h);
+
+    const padL = 32, padR = 8, padT = 8, padB = 12;
+    const pw = Math.max(10, w - padL - padR), ph = Math.max(10, h - padT - padB);
+    const yFromVal = v => padT + ph * (0.5 - v / 24.0);
+
+    sCtx.strokeStyle = "#e4edf8";
+    sCtx.lineWidth = 1;
+    sCtx.fillStyle = "#64748b";
+    sCtx.font = "9.5px Consolas, monospace";
+    for (const v of [-10, -5, 0, 5, 10]) {
+      const y = yFromVal(v);
+      sCtx.beginPath(); sCtx.moveTo(padL, y); sCtx.lineTo(w - padR, y); sCtx.stroke();
+      sCtx.fillText(`${v > 0 ? "+" : ""}${v}`, 3, y + 3);
+    }
+    if (sim.history.length < 2) return;
+    const tMax = sim.history[sim.history.length - 1].t;
+    const tMin = Math.max(0, tMax - 10.0);
+    const xFromT = t => padL + ((t - tMin) / 10.0) * pw;
+
+    if (sim.mode !== "manual" && sim.mode !== "q2") {
+      const yTop = yFromVal(sim.targetCm + 1.0), yBot = yFromVal(sim.targetCm - 1.0);
+      sCtx.fillStyle = "rgba(22, 138, 73, 0.12)";
+      sCtx.fillRect(padL, yTop, pw, yBot - yTop);
+    }
+
+    const drawSeries = (key, color, width = 1.8) => {
+      sCtx.strokeStyle = color; sCtx.lineWidth = width; sCtx.beginPath();
+      let started = false;
+      for (const pt of sim.history) {
+        if (pt.t < tMin) continue;
+        const x = xFromT(pt.t), y = yFromVal(pt[key]);
+        if (!started) { sCtx.moveTo(x, y); started = true; } else sCtx.lineTo(x, y);
+      }
+      sCtx.stroke();
+    };
+    drawSeries("dist", "#0284c7", 1.15);
+    if (sim.mode !== "manual" && sim.mode !== "q2") drawSeries("ref", "#d97706", 1.4);
+    drawSeries("phi", "#7c3aed", 1.25);
+    drawSeries("x", "#1b4fd8", 2.2);
+  }
+
+  function updateKPIs() {
+    const showMax = (sim.mode === "q4" || sim.mode === "q5" || sim.mode === "q6");
+    document.getElementById("kpiPos").textContent = showMax
+      ? `${sim.xCm >= 0 ? "+" : ""}${sim.xCm.toFixed(2)} / ${sim.maxAbsErr.toFixed(2)}`
+      : `${sim.xCm >= 0 ? "+" : ""}${sim.xCm.toFixed(2)} cm`;
+    const err = sim.targetCm - sim.xCm;
+    document.getElementById("kpiErr").textContent = (sim.mode === "manual" || sim.mode === "q2")
+      ? (sim.mode === "q2" ? "纯底盘巡线" : "手动探针")
+      : `${sim.targetCm >= 0 ? "+" : ""}${sim.targetCm.toFixed(1)} (${err >= 0 ? "+" : ""}${err.toFixed(2)})`;
+    document.getElementById("kpiTime").textContent = `${sim.t.toFixed(2)}s / ${(sim.carS / 1000).toFixed(2)}m`;
+  }
+
+  // =========================================================================
+  // 6. Controls & Main Loop (Grouped Selectors)
+  // =========================================================================
+  const MODE_BRIEFS = {
+    q1: "独立 K230 #2 推 1280×720@30fps H.264 无线图传，不干扰主控视觉闭环",
+    q2: "纯底盘巡线跑完官方环道（6.14 m），编码器计程近 A 减速刹停",
+    q3: "静止状态：钢球由 0 cm 滚至 +5 cm 再回停 -5 cm（限 ≤5 s，误差 ≤1 cm）",
+    q4: "带车沿 A→B 直道（1.5 m，≤8 s）软启停，四连杆反倾抵消惯性稳中 0 cm",
+    q5: "带车沿 A→B→C→D→A 跑完一整圈（6.14 m，≤30 s），全程稳中 0 cm ± 1 cm",
+    q6: "拖动 x₀ 放任意位置，先原地采 9 帧锁点握手，随后发车整圈保持在锁定点",
+    manual: "手动拖动电机相对角 φ（6400 细分），观察四连杆行程与 7.14:1 机械减速"
+  };
+
+  const selMode = document.getElementById("selMode");
+  const selCam = document.getElementById("selCam");
+  const modeBrief = document.getElementById("modeBrief");
+
+  function applyMode(m) {
+    sim.mode = m;
+    selMode.value = m;
+    modeBrief.textContent = MODE_BRIEFS[m] || "";
+    document.getElementById("manualAngleWrap").style.display = sim.mode === "manual" ? "block" : "none";
+    document.getElementById("initPosWrap").style.display = sim.mode === "q6" ? "block" : "none";
+    if (sim.mode === "manual" || sim.mode === "q6") setDrawerOpen(true);
+    resetSim();
+  }
+
+  function applyCam(c) {
+    if (!PRESETS[c]) return;
+    activeCamMode = c;
+    selCam.value = c;
+    const p = PRESETS[c];
+    cam.yaw = p.yaw; cam.pitch = p.pitch; cam.dist = p.dist;
+  }
+
+  selMode.addEventListener("change", () => applyMode(selMode.value));
+  selCam.addEventListener("change", () => applyCam(selCam.value));
+
+  const btnLabels = document.getElementById("btnLabels");
+  btnLabels.addEventListener("click", () => {
+    sim.showLabels = !sim.showLabels;
+    btnLabels.classList.toggle("active", sim.showLabels);
+    btnLabels.textContent = sim.showLabels ? "硬件标注：开" : "硬件标注：关";
+  });
+
+  document.getElementById("btnStart").addEventListener("click", resetSim);
+  document.getElementById("btnKick").addEventListener("click", () => {
+    const dir = Math.random() > 0.5 ? 1 : -1;
+    sim.extKickCmS2 = dir * 28.0;
+    sim.extKickTimer = 0.25;
+    logLine(`触发抗干扰测试：施加瞬时惯性扰动 ${dir > 0 ? "+" : "-"}28 cm/s² (250 ms)`);
+  });
+
+  document.getElementById("btnK230").addEventListener("click", () => {
+    sim.visionProfile = "k230";
+    document.getElementById("btnK230").classList.add("active");
+    document.getElementById("btnMaix").classList.remove("active");
+    resetSim();
+  });
+  document.getElementById("btnMaix").addEventListener("click", () => {
+    sim.visionProfile = "maix";
+    document.getElementById("btnMaix").classList.add("active");
+    document.getElementById("btnK230").classList.remove("active");
+    resetSim();
+  });
+
+  const bindSlider = (id, labelId, fmt, cb) => {
+    const el = document.getElementById(id), lb = document.getElementById(labelId);
+    el.addEventListener("input", () => { const v = parseFloat(el.value); lb.textContent = fmt(v); cb(v); });
+  };
+  bindSlider("slManualPhi", "valManualPhi", v => `${v >= 0 ? "+" : ""}${v.toFixed(1)}°`, v => { sim.manualPhi = v; });
+  bindSlider("slInitPos", "valInitPos", v => `${v >= 0 ? "+" : ""}${v.toFixed(1)} cm`, v => { sim.initPosCm = v; });
+  bindSlider("slKp", "valKp", v => v.toFixed(2), v => { sim.kp = v; });
+  bindSlider("slKv", "valKv", v => v.toFixed(2), v => { sim.kv = v; });
+  bindSlider("slStiction", "valStiction", v => `${v.toFixed(2)}°`, v => { sim.stictionDeg = v; });
+
+  const qs = new URLSearchParams(window.location.search);
+  const qMode = qs.get("mode");
+  if (qMode && ["q1","q2","q3","q4","q5","q6","manual"].includes(qMode)) {
+    sim.mode = qMode;
+    selMode.value = qMode;
+    modeBrief.textContent = MODE_BRIEFS[qMode] || "";
+    document.getElementById("manualAngleWrap").style.display = sim.mode === "manual" ? "block" : "none";
+    document.getElementById("initPosWrap").style.display = sim.mode === "q6" ? "block" : "none";
+  }
+  const qCam = qs.get("cam");
+  if (qCam && PRESETS[qCam]) applyCam(qCam);
+  if (qs.get("drawer") === "0") setDrawerOpen(false);
+
+  resetSim();
+  const ffSec = parseFloat(qs.get("ff") || "0");
+  if (Number.isFinite(ffSec) && ffSec > 0) {
+    const steps = Math.min(1800, Math.round(ffSec * 60));
+    for (let i = 0; i < steps; i++) stepPhysics(1 / 60);
+  }
+
+  let lastFrame = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.033, Math.max(0.004, (now - lastFrame) / 1000));
+    lastFrame = now;
+    stepPhysics(dt);
+    render3D();
+    renderDualK230();
+    renderScope();
+    updateKPIs();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

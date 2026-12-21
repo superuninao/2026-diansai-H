@@ -3,9 +3,12 @@
 [![CI](https://github.com/superuninao/2026-diansai-H/actions/workflows/ci.yml/badge.svg)](https://github.com/superuninao/2026-diansai-H/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Award](https://img.shields.io/badge/2026%20NUEDC%20Problem%20H-%E7%9C%81%E4%B8%80%E7%AD%89%E5%A5%96-brightgreen.svg)](docs/01_problem_spec.pdf)
+[![AI Agent Ready](https://img.shields.io/badge/AI%20Agent-AGENTS.md%20%7C%20llms.txt-purple.svg)](AGENTS.md)
 
 > **NUEDC 2026 Problem H — Vehicle-Mounted Balancing Rolling-Ball Motion Control System**  
-> **完整开源双端软硬件工程**：`TI MSPM0G3507` 循迹底盘固件 + `CanMV K230` 省一实机视觉/摆杆闭环 + `Emm_V5 / X42S` 闭环步进控制 + `MaixCAM2` 60 FPS 升级方案 + 无线图传网页录屏控制台 + 防翻车复刻手册。
+> **完整开源双端软硬件工程**：`TI MSPM0G3507`（轮趣三轮底盘）+ `01Studio CanMV K230` 省一实机视觉/摆杆闭环 + `张大头 X42S V2.0B / Emm_V5` 闭环步进控制 + `MaixCAM2` 60 FPS 升级方案 + 无线图传网页录屏控制台 + 防翻车复刻手册。
+>
+> **🤖 使用 AI Agent（Claude Code / Codex / Cursor / Antigravity 等）阅读或二次开发本仓库？** 请直接让 Agent 先读 [`AGENTS.md`](AGENTS.md)（完整操作约束、硬件铁律与排障 SOP）或 [`llms.txt`](llms.txt)（仓库索引）。
 
 ---
 
@@ -31,9 +34,15 @@
 
 ```text
 2026-diansai-H/
-├── README.md                          # 本总览与《学弟第一轮复刻验收清单》
+├── README.md                          # 本总览与《二次复刻第一轮验收清单》
+├── AGENTS.md                          # ★ AI Coding Agent 专属仓库操作指南与排障 SOP
+├── llms.txt                           # 标准 LLM 仓库索引文件
 ├── LICENSE                            # MIT 开源协议
 ├── .github/workflows/ci.yml           # 自动化离线验收 CI（语法检查 + 协议/视觉单测）
+├── cad/                               # 【1:1 参数化 3D 整车 CAD 装配（OpenCASCADE 0 干涉）】
+│   ├── 26h_vehicle_assembly.step      #   多色 ISO-10303 STEP 装配体（63 个命名实体，320×240×284.5 mm）
+│   ├── build_26h_vehicle_cad.py       #   Build123d 唯一参数化建模源码（含四连杆闭合断言）
+│   └── 26h_vehicle_assembly_views.png #   四视图工程预览
 ├── firmware/                          # 【正式获奖双端固件 · 唯一生产主线】
 │   ├── README.md                      #   双端固件架构与联调入口
 │   ├── mspm0_chassis/                 #   TI MSPM0G3507 底盘工程（CCS Theia，覆盖要求 2~6）
@@ -47,13 +56,16 @@
 ├── tools/                             # 【要求 1：无线图传与场外录屏】
 │   ├── wireless_video/                #   K230 1280×720 H.264 RTSP 发送端 + PowerShell 录制
 │   └── web_record/                    #   Node.js + FFmpeg 浏览器按题录制与自动校验台
-├── simulation/                        # 【钢球检测器 V1/V2 与桌面 CV 仿真资料】
-└── docs/                              # 【01~05 顺序编排的唯一权威文档】
+├── simulation/                        # 【3D 交互式运动学/PID 仿真台 + 钢球视觉检测 V1/V2】
+│   ├── interactive_3d_sim.html        #   ★ 零外部依赖浏览器 3D 机构联动 & 26h.py 闭环控制仿真台
+│   └── steel_ball_detector_v2.py      #   桌面 OpenCV 钢球检测器 V1/V2 与对比测试
+└── docs/                              # 【01~06 顺序编排的唯一权威文档】
     ├── 01_problem_spec.pdf            #   2026 电赛 H 题官方原版赛题（4 页含矢量图）
     ├── 02_protocol_mspm0_k230.md      #   MSPM0 ↔ K230 固定 8 字节异或串口协议规范
     ├── 03_k230_handoff_and_tuning.md  #   ★ K230 识别 / 接线 / 第三问调参完整交接手册（匹配 26h.py 行号）
     ├── 04_control_theory.md           #   钢球视觉检测与三级闭环控制理论说明
     ├── 05_maixcam2_upgrade_guide.md   #   MaixCAM2 60fps 防翻车复刻与自动调参完整手册
+    ├── 06_hardware_bom_and_mechanics.md # ★ 硬件 BOM 清单（轮趣单层底盘/01科技 K230/张大头 X42S）与四连杆机械尺寸
     └── records/                       #   赛期原始实验档案（Q3 过关日志、S11 与 08-01 交接）
 ```
 
@@ -68,6 +80,12 @@
 | **要求 3（静止 `O→+5→-5 cm`）** | K230 + X42S 实机通过：总耗时 **4.674 s**（≤5 s），`+5 cm` 误差 **0.90 cm**，`-5 cm` 终位误差 **0.27 cm**（≤1 cm），`PASS:1` | [`docs/records/Q3_PASS_20260801.md`](docs/records/Q3_PASS_20260801.md) |
 | **要求 4 / 5 / 6（全车联调）** | MSPM0 `task_q4~q6` 与 K230 `26h.py`（`ITER=2`，任务 6 锁点优化为 9 帧 `~1.9 s`、结束平滑回中）实机打通，获 **省一等奖** | [`firmware/k230_vision/26h.py`](firmware/k230_vision/26h.py) |
 | **MaixCAM2 60 FPS 升级版** | 已完成代码移植并通过 PC 离线单测（OpenCV 视觉均值 `0.97 ms/帧`，误差 `≤0.50 px`），含完整防翻车手册供新装车复刻 | [`upgrade_maixcam2/README.md`](upgrade_maixcam2/README.md) |
+| **3D 参数化 CAD 与闭环仿真** | 提供 1:1 整车 `.STEP` 装配（63 实体、OpenCASCADE 0 干涉）与零依赖浏览器 3D 四连杆 + `26h.py` 闭环仿真台 | [`cad/README.md`](cad/README.md) · [`simulation/interactive_3d_sim.html`](simulation/interactive_3d_sim.html) |
+
+### 整车 3D 数字孪生仿真与四连杆闭环预览
+> 浏览器直接打开 [`simulation/interactive_3d_sim.html`](simulation/interactive_3d_sim.html) 即可免装软件体验 **精确四连杆（`L1=35 / L2=55.5 / L_beam=250 mm`）3D 实时联动**、**要求 3 自动过关示波器** 与 **K230 5 FPS vs MaixCAM2 60 FPS 帧率对比**；完整工程 `.STEP` 装配见 [`cad/26h_vehicle_assembly.step`](cad/26h_vehicle_assembly.step)。
+
+![2026 电赛 H 题交互式 3D 机构运动学与滚球闭环控制仿真台](docs/assets/sim_3d_preview.png)
 
 ---
 
@@ -100,7 +118,14 @@
 
 ---
 
-## 5. 学弟第一轮复刻验收清单（浓缩自赛期实机血泪坑）
+## 5. 二次复刻指南：为什么不要照搬，而要结合实际与 Agent 协作调参
+
+> **致所有复刻者**：本仓库的硬件清单、机械尺寸与控制代码，都是我们在**特定底盘、特定 PPR 管摩擦力与特定相机机位**下跑出来的实机基线，**不是唯一答案，也绝不能盲目原封不动照抄**。
+>
+> - **硬件与代码都要随实际场景变**：你手头可能是 STM32 而不是 MSPM0，可能是别的 3D 打印支架、不同长度的曲柄连杆，或者不同的摄像头高度——只要守住「底盘与视觉解耦、8 字节串口协议、先几何后控制」这三条骨架，所有外设引脚、机械参数与视觉 ROI 都应该按你的实车重写。
+> - **这道题最难的不是写代码，而是实机调参**：哪怕硬件完全一模一样，每根 PPR 管的表面涩度、法兰背隙、相机畸变和灯光反光都不相同。**把实测日志（如 `TASK3_TUNE`）和机械实拍直接丢给 AI Agent，结合 [`AGENTS.md`](AGENTS.md) 一起做选型评估、代码适配和单变量 PID 调参**，远比自己闷头硬改老车参数高效得多。
+
+### 第一轮复刻验收清单（浓缩自赛期实机血泪坑）
 
 > **三条铁律**：① **先识别，后控制**；② **先几何（对错题），后 PID（好坏题）**；③ **重装车绝不照抄老车标定值、方向符号与起滚角，每次迭代只改 1 个变量**。完整排障速查表见 [`docs/03_k230_handoff_and_tuning.md`](docs/03_k230_handoff_and_tuning.md)。
 
@@ -157,7 +182,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\web_record\start.ps
 
 ## 7. 推荐阅读顺序（给第一次看本仓库的同学）
 1. [`docs/01_problem_spec.pdf`](docs/01_problem_spec.pdf) — 官方原版赛题与评分标准
-2. [`docs/04_control_theory.md`](docs/04_control_theory.md) — 理解为什么滚球不能用单级位置 PID
-3. [`docs/02_protocol_mspm0_k230.md`](docs/02_protocol_mspm0_k230.md) — 看懂双板 8 字节串口协议与状态机
-4. [`docs/03_k230_handoff_and_tuning.md`](docs/03_k230_handoff_and_tuning.md) — 按 9 步路线图装车、标定与第三问调参
-5. [`docs/05_maixcam2_upgrade_guide.md`](docs/05_maixcam2_upgrade_guide.md) — 进阶升级到 MaixCAM2 60 FPS 闭环与自动调参
+2. [`docs/06_hardware_bom_and_mechanics.md`](docs/06_hardware_bom_and_mechanics.md) — 硬件选型 BOM（轮趣底盘 / 01 科技 K230 / 张大头 X42S）与曲柄摇杆机械结构
+3. [`docs/04_control_theory.md`](docs/04_control_theory.md) — 理解为什么滚球不能用单级位置 PID
+4. [`docs/02_protocol_mspm0_k230.md`](docs/02_protocol_mspm0_k230.md) — 看懂双板 8 字节串口协议与状态机
+5. [`docs/03_k230_handoff_and_tuning.md`](docs/03_k230_handoff_and_tuning.md) — 按 9 步路线图装车、标定与第三问调参
+6. [`docs/05_maixcam2_upgrade_guide.md`](docs/05_maixcam2_upgrade_guide.md) — 进阶升级到 MaixCAM2 60 FPS 闭环与自动调参
+7. [`AGENTS.md`](AGENTS.md) / [`llms.txt`](llms.txt) — 如果你用 AI Agent 辅助阅读、排障或二次开发，直接把这两个文件交给它

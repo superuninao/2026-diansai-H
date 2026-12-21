@@ -1,0 +1,49 @@
+# 2026-diansai-H (NUEDC 2026 Problem H — Provincial First Prize)
+
+> Complete open-source dual-MCU hardware/software repository for the 2026 National Undergraduate Electronics Design Contest (NUEDC) Problem H: Vehicle-Mounted Balancing Rolling-Ball Motion Control System.
+> Architecture: TI MSPM0G3507 chassis controller (line following, encoders, task scheduling) <-> 8-byte XOR UART <-> CanMV K230 vision & cascaded ball-beam controller <-> UART1 direct drive <-> ZhangDaTou X42S V2.0B (Emm_V5) closed-loop stepper motor; plus standalone K230 wireless RTSP streaming and MaixCAM2 60 FPS upgrade path.
+
+## Agent & Overview Entrypoints
+
+- [AGENTS.md](AGENTS.md): Primary instruction manual for AI coding agents (SSOT map, hard hardware invariants, Emm_V5 pitfalls, 5-gate debugging SOP, offline CI commands).
+- [README.md](README.md): Project overview, dual-MCU architecture diagram, wiring table, USB-TTL hex commands, and 5-gate replication checklist.
+- [docs/README.md](docs/README.md): Ordered index of authoritative technical documentation.
+
+## Authoritative Documentation (`docs/`)
+
+- [docs/01_problem_spec.pdf](docs/01_problem_spec.pdf): Official 4-page NUEDC 2026 Problem H specification and scoring rubric.
+- [docs/02_protocol_mspm0_k230.md](docs/02_protocol_mspm0_k230.md): Fixed 8-byte XOR UART protocol between MSPM0 and K230 (states 0..10, Task 6 handshake).
+- [docs/03_k230_handoff_and_tuning.md](docs/03_k230_handoff_and_tuning.md): Complete K230 vision calibration, wiring, and Task 3 single-variable PID tuning manual (line-matched to `firmware/k230_vision/26h.py`).
+- [docs/04_control_theory.md](docs/04_control_theory.md): Steel-ball visual detection and 3-stage cascaded control theory (position -> velocity -> closed-loop stepper).
+- [docs/05_maixcam2_upgrade_guide.md](docs/05_maixcam2_upgrade_guide.md): Anti-crash replication and auto-tuning guide for upgrading to MaixCAM2 60 FPS.
+- [docs/06_hardware_bom_and_mechanics.md](docs/06_hardware_bom_and_mechanics.md): Verified hardware BOM (WHEELTEC 3-wheel chassis, 01Studio K230, ZhangDaTou X42S V2.0B, crank-rocker PPR pipe mechanism) and replication handoff notes.
+
+## Production Firmware (`firmware/`)
+
+- [firmware/README.md](firmware/README.md): Dual-MCU firmware overview and integration guide.
+- [firmware/k230_vision/26h.py](firmware/k230_vision/26h.py): Sole winning CanMV K230 main script (`PROGRAM_ITERATION = 2`, Tasks 2-6).
+- [firmware/k230_vision/calibration/](firmware/k230_vision/calibration/): Step-by-step vision ROI, 3-point position calibration, X42S probes (`05A`~`06N`), and UART2 link tester.
+- [firmware/mspm0_chassis/README.md](firmware/mspm0_chassis/README.md): TI CCS Theia MSPM0G3507 chassis project guide (`Q:1`~`Q:5` mapped to Requirements 2-6).
+- [firmware/mspm0_chassis/app_config.h](firmware/mspm0_chassis/app_config.h): Tuned chassis PWM duties, left/right trims, encoder distances, and handshake timeouts.
+- [firmware/mspm0_chassis/k230_link.c](firmware/mspm0_chassis/k230_link.c): MSPM0-side 8-byte XOR UART protocol codec and resync parser.
+
+## 3D Parametric CAD & Interactive Simulation
+
+- [cad/README.md](cad/README.md): 1:1 parametric 3D CAD documentation (63 solids, 320x240x284.5 mm single-deck WHEELTEC chassis, exact 31/35/55.5/13 mm four-bar linkage, OpenCASCADE 0-interference verified).
+- [cad/build_26h_vehicle_cad.py](cad/build_26h_vehicle_cad.py): Parametric Build123d source script with closed-loop four-bar assertions.
+- [cad/26h_vehicle_assembly.step](cad/26h_vehicle_assembly.step): Multi-color ISO-10303 STEP assembly ready for SolidWorks / Fusion / FreeCAD / Onshape.
+- [simulation/interactive_3d_sim.html](simulation/interactive_3d_sim.html): Self-contained zero-CDN browser 3D four-bar kinematic & `26h.py` cascaded PID ball-beam simulator (Tasks 3/4/5/6 + K230 vs MaixCAM2 FPS comparison).
+
+## 60 FPS Upgrade, Wireless Tools & Simulation
+
+- [upgrade_maixcam2/README.md](upgrade_maixcam2/README.md): MaixCAM2 60 FPS upgrade documentation and UART2/UART4 pin mapping notice.
+- [upgrade_maixcam2/main_maixcam2.py](upgrade_maixcam2/main_maixcam2.py): MaixCAM2 60 Hz cascaded ball-beam controller.
+- [upgrade_maixcam2/test_offline_logic.py](upgrade_maixcam2/test_offline_logic.py): Offline PC unit test suite (protocol, Alpha-Beta observer, Task 3/6 state machine, OpenCV detector).
+- [tools/README.md](tools/README.md): Requirement 1 standalone K230 H.264 RTSP streamer and Node.js + FFmpeg web recording console.
+- [simulation/SIMULATION_README.md](simulation/SIMULATION_README.md): Desktop OpenCV steel-ball detector V1 vs V2 comparison and unit tests.
+
+## Historical Records (`docs/records/`)
+
+- [docs/records/Q3_PASS_20260801.md](docs/records/Q3_PASS_20260801.md): Real-hardware Task 3 passing log (`4.674 s`, `+5 cm` err `0.90 cm`, `-5 cm` err `0.27 cm`, `PASS:1`).
+- [docs/records/CURRENT_HANDOFF.md](docs/records/CURRENT_HANDOFF.md): Competition-period debugging handoff log.
+- [docs/records/S11_CURRENT_HANDOFF.md](docs/records/S11_CURRENT_HANDOFF.md): Hardware pitfall log (Emm_V5 ACC trap, polarity check, pipe friction).
