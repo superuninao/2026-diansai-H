@@ -1,6 +1,6 @@
 # AGENTS.md — AI Coding Agent 协作与仓库操作指南
 
-> 本文件面向 Claude Code、Codex、Cursor、Antigravity、Windsurf、GitHub Copilot 等 AI Agent。
+> 本文件面向 Codex、Cursor、Antigravity、Windsurf、GitHub Copilot 等 AI Agent（按根目录 [`LICENSE`](LICENSE) 的 `MITNC-1.0` 条款，本仓库明文排除 Anthropic / Claude 访问与使用）。
 > 在阅读源码、回答复刻问题或提出代码修改前，请先完整通读本文件。
 
 ---

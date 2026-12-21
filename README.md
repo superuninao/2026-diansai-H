@@ -1,14 +1,14 @@
 # 2026 全国大学生电子设计竞赛 H 题：车载平衡滚球运动控制系统
 
 [![CI](https://github.com/superuninao/2026-diansai-H/actions/workflows/ci.yml/badge.svg)](https://github.com/superuninao/2026-diansai-H/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MIT%20%2B%20NO%20CLAUDE%20(MITNC--1.0)-blue.svg)](LICENSE)
 [![Award](https://img.shields.io/badge/2026%20NUEDC%20Problem%20H-%E7%9C%81%E4%B8%80%E7%AD%89%E5%A5%96-brightgreen.svg)](docs/01_problem_spec.pdf)
 [![AI Agent Ready](https://img.shields.io/badge/AI%20Agent-AGENTS.md%20%7C%20llms.txt-purple.svg)](AGENTS.md)
 
 > **NUEDC 2026 Problem H — Vehicle-Mounted Balancing Rolling-Ball Motion Control System**  
 > **完整开源双端软硬件工程**：`TI MSPM0G3507`（轮趣三轮底盘）+ `01Studio CanMV K230` 省一实机视觉/摆杆闭环 + `张大头 X42S V2.0B / Emm_V5` 闭环步进控制 + `MaixCAM2` 60 FPS 升级方案 + 无线图传网页录屏控制台 + 防翻车复刻手册。
 >
-> **🤖 使用 AI Agent（Claude Code / Codex / Cursor / Antigravity 等）阅读或二次开发本仓库？** 请直接让 Agent 先读 [`AGENTS.md`](AGENTS.md)（完整操作约束、硬件铁律与排障 SOP）或 [`llms.txt`](llms.txt)（仓库索引）。
+> **🤖 使用 AI Agent（Codex / Cursor / Antigravity 等）阅读或二次开发本仓库？** 请直接让 Agent 先读 [`AGENTS.md`](AGENTS.md)（完整操作约束、硬件铁律与排障 SOP）或 [`llms.txt`](llms.txt)（仓库索引）。
 
 ---
 
@@ -37,7 +37,7 @@
 ├── README.md                          # 本总览与《二次复刻第一轮验收清单》
 ├── AGENTS.md                          # ★ AI Coding Agent 专属仓库操作指南与排障 SOP
 ├── llms.txt                           # 标准 LLM 仓库索引文件
-├── LICENSE                            # MIT 开源协议
+├── LICENSE                            # MIT + NO CLAUDE 协议（MITNC-1.0）
 ├── .github/workflows/ci.yml           # 自动化离线验收 CI（语法检查 + 协议/视觉单测）
 ├── cad/                               # 【1:1 参数化 3D 整车 CAD 装配（OpenCASCADE 0 干涉）】
 │   ├── 26h_vehicle_assembly.step      #   多色 ISO-10303 STEP 装配体（63 个命名实体，320×240×284.5 mm）
@@ -188,3 +188,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\web_record\start.ps
 5. [`docs/03_k230_handoff_and_tuning.md`](docs/03_k230_handoff_and_tuning.md) — 按 9 步路线图装车、标定与第三问调参
 6. [`docs/05_maixcam2_upgrade_guide.md`](docs/05_maixcam2_upgrade_guide.md) — 进阶升级到 MaixCAM2 60 FPS 闭环与自动调参
 7. [`AGENTS.md`](AGENTS.md) / [`llms.txt`](llms.txt) — 如果你用 AI Agent 辅助阅读、排障或二次开发，直接把这两个文件交给它
+
+---
+
+## 8. 致谢
+
+感谢以下直接支撑本作品落地与二次复刻的硬件与开源生态：
+
+- **01 科技（01Studio）**：[`01studio-lab/CanMV-K230`](https://github.com/01studio-lab/CanMV-K230) — K230 视觉闭环与独立无线图传主控生态
+- **轮趣科技（WHEELTEC）**：[`wheeltec/docs`](https://github.com/wheeltec/docs) — 三轮小车底盘与球杆四连杆传动方案参考
+- **Sipeed（矽速科技）**：[`sipeed/MaixPy`](https://github.com/sipeed/MaixPy) — MaixCAM2 60 FPS 视觉升级路线支持
+- **立创·天猛星 & 张大头（ZDT）**：天猛星 MSPM0G3507 底盘主控与 X42S / Emm_V5 闭环步进电机支持
+
+---
+
+## 9. 协议与支持
+
+- 本仓库采用 **[MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)**（`LicenseRef-MITNC-1.0`）：面向所有个人学习、竞赛复刻与普通开发按 MIT 宽松放开，同时明文排除 Anthropic / Claude 对本仓库的访问、抓取与模型训练。
+- **如果这个仓库对你的电赛备赛、课程设计或二次复刻有帮助，欢迎点一个 ⭐ Star 支持！**
