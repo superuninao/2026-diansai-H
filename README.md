@@ -1,4 +1,4 @@
-# 2026 全国大学生电子设计竞赛 H 题：车载平衡滚球运动控制系统
+# 2026 全国大学生电子设计竞赛 H 题（26H / 26电赛H）：车载平衡滚球运动控制系统
 
 [![CI](https://github.com/superuninao/2026-diansai-H/actions/workflows/ci.yml/badge.svg)](https://github.com/superuninao/2026-diansai-H/actions/workflows/ci.yml)
 [![Live 3D Sim](https://img.shields.io/badge/3D%20%E4%BA%A4%E4%BA%92%E4%BB%BF%E7%9C%9F-%E5%9C%A8%E7%BA%BF%E4%BD%93%E9%AA%8C-1b4fd8.svg)](https://superuninao.github.io/2026-diansai-H/)
