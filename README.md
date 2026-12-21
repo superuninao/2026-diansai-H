@@ -1,0 +1,176 @@
+# 2026 全国大学生电子设计竞赛 H 题：车载平衡滚球运动控制系统
+
+[![CI](https://github.com/superuninao/2026-diansai-H/actions/workflows/ci.yml/badge.svg)](https://github.com/superuninao/2026-diansai-H/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Award](https://img.shields.io/badge/2026%20NUEDC%20Problem%20H-%E7%9C%81%E4%B8%80%E7%AD%89%E5%A5%96-brightgreen.svg)](docs/01_problem_spec.pdf)
+
+> **NUEDC 2026 Problem H — Vehicle-Mounted Balancing Rolling-Ball Motion Control System**  
+> **完整开源双端软硬件工程**：`TI MSPM0G3507` 循迹底盘固件 + `CanMV K230` 省一实机视觉/摆杆闭环 + `Emm_V5 / X42S` 闭环步进控制 + `MaixCAM2` 60 FPS 升级方案 + 无线图传网页录屏控制台 + 防翻车复刻手册。
+
+---
+
+## 1. 项目简介与架构设计
+
+2026 电赛 H 题要求在 `35 cm × 25 cm` 循迹小车上搭载一套 `25 cm` 长的 4 分 PPR 凹槽摆杆与 `1 cm` 钢球控制装置，实现**要求 1（车载无线图传录像）**、**要求 2（跑圈停 A）**、**要求 3（静止 `O → +5 cm → -5 cm` ≤5 s，误差 ≤1 cm）** 及 **要求 4/5/6（带车巡线稳中与任意点保持）**。
+
+本系统采用严格解耦的双主控架构——**底盘巡线/里程/计时在 MSPM0，视觉测距与级联摆杆闭环在视觉板，无线图传独立运行不进入控制回路**：
+
+```mermaid
+flowchart LR
+    subgraph Car["车载端（35cm × 25cm 循迹小车）"]
+        MCU["MSPM0G3507 底盘主控<br/>灰度巡线 / 编码器里程 / 按键菜单 / OLED / Q2~Q6 状态机"]
+        VIS["视觉与摆杆控制从机<br/>CanMV K230（省一正式版 26h.py）<br/>MaixCAM2（60fps 升级版）"]
+        MOT["Emm_V5 / X42S 闭环步进<br/>6400 脉冲/圈 · 绝对位置 0xFD"]
+        TX["独立 K230 无线图传节点<br/>1280×720@30fps H.264 RTSP"]
+
+        MCU <-->|"UART 115200 8N1<br/>固定 8 字节异或协议 (START/STOP/STATUS)"| VIS
+        VIS <-->|"UART 115200 8N1<br/>0xFD 绝对位置 / 0xFE 急停"| MOT
+    end
+
+    TX -.->|"2.4 GHz Wi-Fi UDP RTSP"| PC["场外 PC 网页录制控制台<br/>tools/web_record (Node.js + FFmpeg)"]
+```
+
+### 为什么需要「位置外环 → 速度内环 → 闭环步进」三级控制？
+电机直接改变的是管道倾角 $\theta$，重力沿管分量再产生钢球加速度，因此从电机转角到钢球位置包含多级积分。单级位置 PID 极易饱和飞球或持续振荡。本工程采用：
+1. **视觉测距与观测**：窄带 ROI 霍夫圆 + 金属高光外观评分（抑管壁误检）+ $\alpha$-$\beta$ 状态观测器；PID 用原始圆心提响应，完成判定用双 $\alpha$ 滤波圆心抗抖动。
+2. **级联速度阻尼 + 静摩擦破局**：位置外环输出目标球速 $v_{\text{ref}}$，速度内环叠加加速度阻尼、滚动摩擦前馈与保持偏置积分；配套去程禁刹车与 `assist` 破静摩擦机制。
+3. **闭环步进位置内环**：`Emm_V5 / X42S` 跟踪相对目标角并强制软件行程限幅与丢球回平保护。
+
+---
+
+## 2. 仓库目录结构（单一事实源 SSOT）
+
+> 仓库严格区分 **正式获奖固件**、**60 FPS 升级路线**、**配套工具** 与 **按序编排的唯一权威文档**，杜绝多版本脚本和冲突文档干扰。
+
+```text
+2026-diansai-H/
+├── README.md                          # 本总览与《学弟第一轮复刻验收清单》
+├── LICENSE                            # MIT 开源协议
+├── .github/workflows/ci.yml           # 自动化离线验收 CI（语法检查 + 协议/视觉单测）
+├── firmware/                          # 【正式获奖双端固件 · 唯一生产主线】
+│   ├── README.md                      #   双端固件架构与联调入口
+│   ├── mspm0_chassis/                 #   TI MSPM0G3507 底盘工程（CCS Theia，覆盖要求 2~6）
+│   └── k230_vision/                   #   CanMV K230 视觉与摆杆控制
+│       ├── 26h.py                     #     ★ 省一最终正式主程序（PROGRAM_ITERATION = 2）
+│       └── calibration/               #     01~07K 分步视觉标定、X42S 探针与串口测试
+├── upgrade_maixcam2/                  # 【MaixCAM2 60 FPS 升级移植区】
+│   ├── main_maixcam2.py               #   突破 K230 ~205 ms/帧延迟瓶颈的 60 Hz 移植代码
+│   ├── 01_calibrate_maixcam2.py       #   MaixCAM2 交互标定工具
+│   └── test_offline_logic.py          #   PC 离线逻辑单测（协议 + 观测器 + 状态机 + OpenCV）
+├── tools/                             # 【要求 1：无线图传与场外录屏】
+│   ├── wireless_video/                #   K230 1280×720 H.264 RTSP 发送端 + PowerShell 录制
+│   └── web_record/                    #   Node.js + FFmpeg 浏览器按题录制与自动校验台
+├── simulation/                        # 【钢球检测器 V1/V2 与桌面 CV 仿真资料】
+└── docs/                              # 【01~05 顺序编排的唯一权威文档】
+    ├── 01_problem_spec.pdf            #   2026 电赛 H 题官方原版赛题（4 页含矢量图）
+    ├── 02_protocol_mspm0_k230.md      #   MSPM0 ↔ K230 固定 8 字节异或串口协议规范
+    ├── 03_k230_handoff_and_tuning.md  #   ★ K230 识别 / 接线 / 第三问调参完整交接手册（匹配 26h.py 行号）
+    ├── 04_control_theory.md           #   钢球视觉检测与三级闭环控制理论说明
+    ├── 05_maixcam2_upgrade_guide.md   #   MaixCAM2 60fps 防翻车复刻与自动调参完整手册
+    └── records/                       #   赛期原始实验档案（Q3 过关日志、S11 与 08-01 交接）
+```
+
+---
+
+## 3. 核心实测结果与模块状态
+
+| 赛题要求 / 模块 | 实测表现与当前状态 | 对应入口 / 实证 |
+|---|---|---|
+| **要求 1（图传与回放）** | 独立 K230 发 1280×720@30fps H.264 UDP RTSP 流，PC 端网页台按题录 `.mkv` 并自动 `ffprobe` 校验 | [`tools/README.md`](tools/README.md) |
+| **要求 2（跑圈停 A）** | MSPM0 灰度巡线 + 弯道平滑 + 编码器里程减速，按键选 `Q:1` 实机跑通 | [`firmware/mspm0_chassis/README.md`](firmware/mspm0_chassis/README.md) |
+| **要求 3（静止 `O→+5→-5 cm`）** | K230 + X42S 实机通过：总耗时 **4.674 s**（≤5 s），`+5 cm` 误差 **0.90 cm**，`-5 cm` 终位误差 **0.27 cm**（≤1 cm），`PASS:1` | [`docs/records/Q3_PASS_20260801.md`](docs/records/Q3_PASS_20260801.md) |
+| **要求 4 / 5 / 6（全车联调）** | MSPM0 `task_q4~q6` 与 K230 `26h.py`（`ITER=2`，任务 6 锁点优化为 9 帧 `~1.9 s`、结束平滑回中）实机打通，获 **省一等奖** | [`firmware/k230_vision/26h.py`](firmware/k230_vision/26h.py) |
+| **MaixCAM2 60 FPS 升级版** | 已完成代码移植并通过 PC 离线单测（OpenCV 视觉均值 `0.97 ms/帧`，误差 `≤0.50 px`），含完整防翻车手册供新装车复刻 | [`upgrade_maixcam2/README.md`](upgrade_maixcam2/README.md) |
+
+---
+
+## 4. 硬件接线与 8 字节串口协议速查
+
+### 4.1 正式获奖版接线（MSPM0G3507 + CanMV K230 + Emm_V5）
+> **供电铁律**：视觉板与电机严禁共用脆弱稳压支路（视觉板需独立 5V/2A~3A 稳压）；**MSPM0、K230、Emm_V5 三方必须可靠共地**；两路 UART 禁止并线。
+
+| 通信链路 | MSPM0G3507 | CanMV K230（`26h.py`） | 串口参数 | 说明 |
+|---|---|---|---|---|
+| **底盘 ↔ 视觉** | `PB6` (TX) / `PB7` (RX) | `IO12` (RX) / `IO11` (TX) · `UART2` | 115200, 8N1, 3.3V | 交叉连接，传输 8 字节异或帧 |
+| **视觉 ↔ 步进驱动** | 不直连 | `IO3` (TX) / `IO4` (RX) · `UART1` | 115200, 8N1, 3.3V | 驱动器地址 `0x01`，细分 **6400 脉冲/圈** |
+| **按键 / 急停** | `PB14` 选题、`PB21` 长按启停 | — | 低电平有效 | 运行中长按 `PB21` 急停 |
+
+> 若升级至 MaixCAM2，请务必先核对 [`upgrade_maixcam2/README.md`](upgrade_maixcam2/README.md) 中的 `UART2 / UART4` 引脚映射说明，防止与源码默认配置接反。
+
+### 4.2 MSPM0 ↔ K230 固定 8 字节协议 & USB-TTL 手动调试帧
+帧格式：`[0xA5] [0x5A] [TYPE] [D0] [D1] [D2] [D3] [XOR]`（`XOR` = 前 7 字节逐字节异或）。**没有 MSPM0 也能直接用 USB-TTL 接 K230 `UART2` 调通所有任务**：
+
+| 指令 | 十六进制完整帧 | 行为说明 |
+|---|---|---|
+| 启动任务 2（纯底盘跑圈） | `A5 5A 10 02 00 00 00 ED` | 视觉端进入 `CAR_ONLY` 状态 |
+| **启动任务 3（静止 `O→+5→-5`）** | **`A5 5A 10 03 00 00 00 EC`** | 限时 5 s，串口每 200 ms 打 `TASK3_TUNE` |
+| 启动任务 4（A→B 稳中） | `A5 5A 10 04 00 00 00 EB` | 限时 8 s，全程保持 `0 cm` |
+| 启动任务 5（整圈稳中） | `A5 5A 10 05 00 00 00 EA` | 限时 30 s，全程保持 `0 cm` |
+| 启动任务 6（任意点整圈） | `A5 5A 10 06 00 00 00 E9` | K230 先采 **9 帧**锁点（`state=9`），切 `state=1, valid=1` 后 MSPM0 发车 |
+| 停止 / 结束任务 | `A5 5A 11 00 00 00 00 EE` | 任务 6 平滑回中，其余任务急停释放 |
+
+详细状态码、回包格式与时序见 [`docs/02_protocol_mspm0_k230.md`](docs/02_protocol_mspm0_k230.md)。
+
+---
+
+## 5. 学弟第一轮复刻验收清单（浓缩自赛期实机血泪坑）
+
+> **三条铁律**：① **先识别，后控制**；② **先几何（对错题），后 PID（好坏题）**；③ **重装车绝不照抄老车标定值、方向符号与起滚角，每次迭代只改 1 个变量**。完整排障速查表见 [`docs/03_k230_handoff_and_tuning.md`](docs/03_k230_handoff_and_tuning.md)。
+
+### 第 1 关：机械、供电与零点基准
+- [ ] **独立稳压 + 三方共地**：确认电机起步压降不会导致视觉板重启。
+- [ ] **检查 PPR 管内壁发涩点**：手推钢球逐厘米滚过，清除溢胶/毛刺（老车曾在 `-2.5 ~ -4.6 cm` 反复卡球）；调试期两端装软挡块防滚飞，赛前按规拆除。
+- [ ] **建立固定水平刻线**：`26h.py` 的 `prepare_balance` 会把**发 START 瞬间的摆杆姿态清零当水平**；不要靠手机水平仪盲猜（静摩擦 `2~2.5°` 会让零点漂移 `±1.5°`），务必在支架刻固定对齐线。
+
+### 第 2 关：视觉稳态与三点标定（[`calibration/01~04`](firmware/k230_vision/calibration/)）
+- [ ] **固定相机后再定几何参数**：按新画面实测修正 `EXPECTED_Y`、`BALL_ROI`、`CIRCLE_ROI`、`RADIUS_MIN/MAX`，保证 IDE 帧缓冲里黄圈全程稳套钢球、拿走球不误报。
+- [ ] **重做三点线性标定**：球放 `-5 / 0 / +5 cm` 读**原始圆心 x** 填入 `CALIBRATION_*_IMAGE_X`，再放 `±2.5 cm` 复核误差 `< 0.2 cm`。
+- [ ] **区分两套坐标**：原始圆心 `raw_x` 进 PID（低滞后），双 $\alpha$ 滤波 `filtered_x` 用于显示与停稳判定；勿随意修改 `dt` 钳位（旧机参数已按实际帧率补偿）。
+
+### 第 3 关：Emm_V5 / X42S 通信与极性核验（[`calibration/05A~05C`](firmware/k230_vision/calibration/)）
+- [ ] **核对驱动器细分 = 6400 脉冲/圈**（`12° ≈ 213 脉冲`），否则角度比例全错。
+- [ ] **逐项核验 `DIR` 编码与 `BUILTIN_MOTOR_SIGN`（`+1` / `-1`）**：实机曾因绝对位置方向字节或符号反相导致球被一路推向极限（`-0.72 → -11.34 cm`）；首次通电手守总开关，确认正角度令球向 `+5 cm` 侧滚动。
+- [ ] **避开 `ACC` 加速档位坑**：Emm_V5 中 `acc = 1~255` **数值越小越慢**（`Δt = (256 - acc) × 50 μs`）；填 `acc=5` 时加速度仅 `79.7 RPM/s`，`speed` 调再高也龟速！实机已验证参数为 `300 RPM, ACC=250`。
+- [ ] **防 `REACHED:1` 假到位与 `01 00 EE 6B` 错帧**：流式控制遇到异常回包时退避 `100 ms` 重发最新目标，并每周期清空串口 RX 缓冲。
+
+### 第 4 关：第三问连续过关（USB-TTL 单测 `26h.py`）
+- [ ] 用 USB-TTL 发 `A5 5A 10 03 00 00 00 EC` 单独调通第三问，按 `docs/03_k230_handoff_and_tuning.md` 第 4.4~4.6 节读 `TASK3_TUNE` 日志单变量调参。
+- [ ] 连续 **3 次**打印 `TASK3_DONE,...,PLUSOK:1,FINALOK:1,WITHIN_5S:1,PASS:1` 才允许接底盘联调。
+- [ ] **严禁同板混跑图传与视觉**：`tools/wireless_video/main.py` 与 `26h.py` 会争抢摄像头与 VB 内存池，必须独立图传或双板分工。
+
+### 第 5 关：MSPM0 + K230 全车联调（[`firmware/mspm0_chassis/`](firmware/mspm0_chassis/)）
+- [ ] 先用 [`calibration/uart2_rx_test.py`](firmware/k230_vision/calibration/uart2_rx_test.py) 验证 `PB14 / PB21` 发的全部指令帧 100% 校验通过。
+- [ ] 验证任务 6 握手：长按 `PB21` 后底盘先静止等待，收到第一帧合法 `STATE=1, VALID=1` 立即发车，且运行中偶发丢帧 / `STATE=5` 不误停底盘。
+
+---
+
+## 6. 快速开始
+
+### 1) 在 PC 上运行离线单元测试（无需硬件）
+```bash
+pip install numpy opencv-python-headless
+python upgrade_maixcam2/test_offline_logic.py
+```
+
+### 2) 编译烧录 MSPM0G3507 底盘工程
+使用 TI Code Composer Studio（CCS Theia）导入 [`firmware/mspm0_chassis/`](firmware/mspm0_chassis/)，基于 `empty.syscfg` 编译烧录即可（按键、里程、弯道平滑与 OLED 说明见 [`firmware/mspm0_chassis/README.md`](firmware/mspm0_chassis/README.md)）。
+
+### 3) 部署 K230 视觉与摆杆主程序
+使用 CanMV IDE 打开并运行 [`firmware/k230_vision/26h.py`](firmware/k230_vision/26h.py)，按 [`docs/03_k230_handoff_and_tuning.md`](docs/03_k230_handoff_and_tuning.md) 完成标定与三连 `PASS:1` 验收。
+
+### 4) 启动场外无线图传与网页录制台（Windows）
+1. 修改 [`tools/wireless_video/main.py`](tools/wireless_video/main.py) 中的 `WIFI_SSID` 和 `WIFI_PASSWORD`，拷入图传 K230 SD 卡根目录上电运行。
+2. 安装 Node.js 与 FFmpeg 后，在仓库根目录运行：
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\web_record\start.ps1"
+```
+打开 `http://127.0.0.1:8765`，粘贴串口输出的 `RTSP_URL` 即可按题录制与回放。
+
+---
+
+## 7. 推荐阅读顺序（给第一次看本仓库的同学）
+1. [`docs/01_problem_spec.pdf`](docs/01_problem_spec.pdf) — 官方原版赛题与评分标准
+2. [`docs/04_control_theory.md`](docs/04_control_theory.md) — 理解为什么滚球不能用单级位置 PID
+3. [`docs/02_protocol_mspm0_k230.md`](docs/02_protocol_mspm0_k230.md) — 看懂双板 8 字节串口协议与状态机
+4. [`docs/03_k230_handoff_and_tuning.md`](docs/03_k230_handoff_and_tuning.md) — 按 9 步路线图装车、标定与第三问调参
+5. [`docs/05_maixcam2_upgrade_guide.md`](docs/05_maixcam2_upgrade_guide.md) — 进阶升级到 MaixCAM2 60 FPS 闭环与自动调参

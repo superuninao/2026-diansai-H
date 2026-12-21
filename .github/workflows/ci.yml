@@ -1,0 +1,42 @@
+name: Offline Checks
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install offline test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install numpy opencv-python-headless
+
+      - name: Syntax check all Python scripts
+        run: |
+          python -c "
+          import os, py_compile
+          checked = 0
+          for root, _, files in os.walk('.'):
+              if '.git' in root.split(os.sep):
+                  continue
+              for f in files:
+                  if f.endswith('.py'):
+                      py_compile.compile(os.path.join(root, f), doraise=True)
+                      checked += 1
+          print(f'py_compile OK: {checked} files')
+          "
+
+      - name: Run MaixCAM2 offline protocol & vision unit tests
+        run: python upgrade_maixcam2/test_offline_logic.py

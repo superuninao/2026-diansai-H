@@ -1,0 +1,21 @@
+#include "timebase.h"
+
+#include "ti_msp_dl_config.h"
+
+static volatile uint32_t g_millis;
+
+void SysTick_Handler(void)
+{
+    g_millis++;
+}
+
+void timebase_init(void)
+{
+    g_millis = 0U;
+    SysTick_Config(CPUCLK_FREQ / 1000U);
+}
+
+uint32_t timebase_millis(void)
+{
+    return g_millis;
+}

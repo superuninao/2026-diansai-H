@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>H26 图传录制控制台</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <main class="shell">
+    <section class="topbar">
+      <div>
+        <h1>H26 图传录制控制台</h1>
+        <p>K230 只推 RTSP，本页面控制 Windows 本机 ffmpeg 按题录制。</p>
+      </div>
+      <div id="activeBadge" class="badge idle">空闲</div>
+    </section>
+
+    <section class="panel">
+      <label class="field">
+        <span>RTSP_URL</span>
+        <input id="rtspUrl" type="text" spellcheck="false" placeholder="rtsp://192.168.137.xxx:8554/test">
+      </label>
+
+      <div class="folder-row">
+        <label class="field folder-field">
+          <span>保存文件夹</span>
+          <input id="outputDir" type="text" spellcheck="false" placeholder="点击右侧按钮选择文件夹">
+        </label>
+        <button id="chooseFolderBtn" type="button">选择文件夹</button>
+      </div>
+    </section>
+
+    <section class="preview-panel">
+      <div class="preview-head">
+        <div>
+          <div class="section-title">实时预览</div>
+          <p>预览和录制都由本机 ffmpeg 从同一路 RTSP 转换。</p>
+        </div>
+        <div class="preview-actions">
+          <button id="startPreviewBtn" type="button">开始预览</button>
+          <button id="stopPreviewBtn" type="button">停止预览</button>
+        </div>
+      </div>
+      <div class="preview-frame">
+        <img id="previewImage" alt="实时预览画面">
+        <div id="previewPlaceholder">未开始预览</div>
+      </div>
+    </section>
+
+    <section class="questions" id="questions"></section>
+
+    <section class="panel">
+      <div class="section-title">最近录像</div>
+      <div id="history" class="history empty">还没有录像记录</div>
+    </section>
+
+    <section class="log-panel">
+      <div class="section-title">状态</div>
+      <pre id="log">等待操作。</pre>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

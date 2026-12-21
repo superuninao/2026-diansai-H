@@ -1,0 +1,9 @@
+Debug/
+Release/
+*.out
+*.map
+*.obj
+*.d
+*.hex
+*.bin
+*.log
