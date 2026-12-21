@@ -1,6 +1,7 @@
 # 2026 全国大学生电子设计竞赛 H 题：车载平衡滚球运动控制系统
 
 [![CI](https://github.com/superuninao/2026-diansai-H/actions/workflows/ci.yml/badge.svg)](https://github.com/superuninao/2026-diansai-H/actions/workflows/ci.yml)
+[![Live 3D Sim](https://img.shields.io/badge/3D%20%E4%BA%A4%E4%BA%92%E4%BB%BF%E7%9C%9F-%E5%9C%A8%E7%BA%BF%E4%BD%93%E9%AA%8C-1b4fd8.svg)](https://superuninao.github.io/2026-diansai-H/)
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MIT%20%2B%20NO%20CLAUDE%20(MITNC--1.0)-blue.svg)](LICENSE)
 [![Award](https://img.shields.io/badge/2026%20NUEDC%20Problem%20H-%E7%9C%81%E4%B8%80%E7%AD%89%E5%A5%96-brightgreen.svg)](docs/01_problem_spec.pdf)
 [![AI Agent Ready](https://img.shields.io/badge/AI%20Agent-AGENTS.md%20%7C%20llms.txt-purple.svg)](AGENTS.md)
@@ -83,7 +84,7 @@
 | **3D 参数化 CAD 与闭环仿真** | 提供 1:1 整车 `.STEP` 装配（63 实体、OpenCASCADE 0 干涉）与零依赖浏览器 3D 四连杆 + `26h.py` 闭环仿真台 | [`cad/README.md`](cad/README.md) · [`simulation/interactive_3d_sim.html`](simulation/interactive_3d_sim.html) |
 
 ### 整车 3D 数字孪生仿真与四连杆闭环预览
-> 浏览器直接打开 [`simulation/interactive_3d_sim.html`](simulation/interactive_3d_sim.html) 即可免装软件体验 **精确四连杆（`L1=35 / L2=55.5 / L_beam=250 mm`）3D 实时联动**、**要求 3 自动过关示波器** 与 **K230 5 FPS vs MaixCAM2 60 FPS 帧率对比**；完整工程 `.STEP` 装配见 [`cad/26h_vehicle_assembly.step`](cad/26h_vehicle_assembly.step)。
+> **在线直接体验**：👉 **[https://superuninao.github.io/2026-diansai-H/](https://superuninao.github.io/2026-diansai-H/)**（无需下载，电脑浏览器打开即可 3D 拖拽观察 **要求 1~6 全场景**、**精确四连杆联动** 与 **双 K230 实机双屏**）；离线版见 [`simulation/interactive_3d_sim.html`](simulation/interactive_3d_sim.html)，1:1 工程 `.STEP` 装配见 [`cad/26h_vehicle_assembly.step`](cad/26h_vehicle_assembly.step)。
 
 ![2026 电赛 H 题交互式 3D 机构运动学与滚球闭环控制仿真台](docs/assets/sim_3d_preview.png)
 
