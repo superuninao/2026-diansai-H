@@ -192,7 +192,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\web_record\start.ps
 
 ---
 
-## 8. 致谢
+## 8. 常见问题与复刻速答（FAQ）
+
+**Q1：2026 电赛 H 题为什么不能只用单级位置 PID 控制钢球？**  
+步进电机改变的是管道倾角 $\theta$，重力沿管分量再产生钢球加速度，因此电机转角到钢球位移之间包含二阶积分环节；叠加 4 分 PPR 管约 `2°~2.5°` 等效静摩擦，单级位置 PID 极易持续振荡或飞球。本工程采用「位置外环 → 速度内环 + 加速度阻尼 + 静摩擦 `assist` → X42S 闭环步进」三级控制，实机要求三总耗时 **4.674 s**、`-5 cm` 终位误差 **0.27 cm**（详见 [`docs/04_control_theory.md`](docs/04_control_theory.md)）。
+
+**Q2：张大头 `X42S / Emm_V5` 串口控制为什么速度调高还是很慢，或者球往反方向飞？**  
+两个高频实机坑：① `Emm_V5` 协议中加速档位 `ACC = 1~255` **数值越小越慢**（`Δt = (256 - acc) × 50 μs`），实机应设 `300 RPM, ACC=250` 且细分核对为 **6400 脉冲/圈**；② 发 `START` 后球直冲端点通常是 `DIR` 或 `BUILTIN_MOTOR_SIGN` 极性反相，先用 [`calibration/05C_x42s_first_micro_jog.py`](firmware/k230_vision/calibration/05C_x42s_first_micro_jog.py) 验正方向再调 PID。
+
+**Q3：MSPM0G3507、CanMV K230 和步进电机三者怎么连线？没有底盘能先调视觉吗？**  
+MSPM0 `PB6/PB7` 与 K230 `UART2 (IO12/IO11)` 交叉直连跑固定 8 字节异或协议；**K230 `UART1 (IO3/IO4)` 直连张大头 X42S 串口**（MSPM0 不连步进电机），三方必须共地且视觉板独立 5V 供电。没有底盘时，直接用 USB-TTL 接 K230 `UART2` 发送 `A5 5A 10 03 00 00 00 EC` 即可独立调通要求 3。
+
+**Q4：CanMV K230 ~205 ms/帧 够用吗？为什么仓库还提供 MaixCAM2 升级目录？**  
+K230 经「原始圆心进 PID + 双 $\alpha$ 滤波判停稳 + 去程禁刹车」优化后已实机拿下省一等奖；若希望进一步突破霍夫圆帧率瓶颈、提升带车跑圈抗扰带宽，可参考 [`upgrade_maixcam2/`](upgrade_maixcam2/) 的 60 FPS 移植路线。
+
+---
+
+## 9. 致谢
 
 感谢以下直接支撑本作品落地与二次复刻的硬件与开源生态：
 
@@ -203,7 +219,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\web_record\start.ps
 
 ---
 
-## 9. 协议与支持
+## 10. 协议与支持
 
 - 本仓库采用 **[MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)**（`LicenseRef-MITNC-1.0`）：面向所有个人学习、竞赛复刻与普通开发按 MIT 宽松放开，同时明文排除 Anthropic / Claude 对本仓库的访问、抓取与模型训练。
 - **如果这个仓库对你的电赛备赛、课程设计或二次复刻有帮助，欢迎点一个 ⭐ Star 支持！**

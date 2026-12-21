@@ -5,6 +5,8 @@ on:
     branches: [ main ]
     paths:
       - "simulation/interactive_3d_sim.html"
+      - "docs/assets/sim_3d_preview.png"
+      - "llms.txt"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -27,12 +29,53 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Stage static 3D simulator site
+      - name: Stage static 3D simulator site & GEO assets
         run: |
           mkdir -p _site/simulation
           cp simulation/interactive_3d_sim.html _site/index.html
           cp simulation/interactive_3d_sim.html _site/simulation/interactive_3d_sim.html
+          cp docs/assets/sim_3d_preview.png _site/preview.png
+          cp llms.txt _site/llms.txt
           touch _site/.nojekyll
+
+          cat <<'EOF' > _site/robots.txt
+          # Consistent with MITNC-1.0 (LicenseRef-MITNC-1.0)
+          User-agent: ClaudeBot
+          Disallow: /
+
+          User-agent: Claude-Web
+          Disallow: /
+
+          User-agent: Claude-User
+          Disallow: /
+
+          User-agent: Claude-SearchBot
+          Disallow: /
+
+          User-agent: anthropic-ai
+          Disallow: /
+
+          User-agent: *
+          Allow: /
+
+          Sitemap: https://superuninao.github.io/2026-diansai-H/sitemap.xml
+          EOF
+
+          cat <<'EOF' > _site/sitemap.xml
+          <?xml version="1.0" encoding="UTF-8"?>
+          <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+            <url>
+              <loc>https://superuninao.github.io/2026-diansai-H/</loc>
+              <changefreq>weekly</changefreq>
+              <priority>1.0</priority>
+            </url>
+            <url>
+              <loc>https://superuninao.github.io/2026-diansai-H/simulation/interactive_3d_sim.html</loc>
+              <changefreq>weekly</changefreq>
+              <priority>0.8</priority>
+            </url>
+          </urlset>
+          EOF
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
