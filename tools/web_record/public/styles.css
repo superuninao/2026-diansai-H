@@ -229,7 +229,8 @@ input:focus {
 }
 
 .question button:disabled,
-.folder-row button:disabled {
+.folder-row button:disabled,
+.preview-actions button:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }

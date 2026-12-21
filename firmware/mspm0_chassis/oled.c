@@ -62,11 +62,15 @@ static bool oled_data(const uint8_t *data, uint8_t length)
     return true;
 }
 
-static void oled_set_cursor(uint8_t page, uint8_t column)
+static bool oled_set_cursor(uint8_t page, uint8_t column)
 {
-    (void) oled_command((uint8_t) (0xB0U | (page & 0x07U)));
-    (void) oled_command((uint8_t) (column & 0x0FU));
-    (void) oled_command((uint8_t) (0x10U | ((column >> 4) & 0x0FU)));
+    if (!oled_command((uint8_t) (0xB0U | (page & 0x07U)))) {
+        return false;
+    }
+    if (!oled_command((uint8_t) (column & 0x0FU))) {
+        return false;
+    }
+    return oled_command((uint8_t) (0x10U | ((column >> 4) & 0x0FU)));
 }
 
 static const uint8_t *font5x7(char character)
@@ -141,7 +145,7 @@ static const uint8_t *font5x7(char character)
     return blank;
 }
 
-static void oled_put_character(char character)
+static bool oled_put_character(char character)
 {
     uint8_t glyph[6];
     const uint8_t *source = font5x7(character);
@@ -149,31 +153,47 @@ static void oled_put_character(char character)
         glyph[i] = source[i];
     }
     glyph[5] = 0U;
-    (void) oled_data(glyph, sizeof(glyph));
+    return oled_data(glyph, sizeof(glyph));
 }
 
-void oled_print(uint8_t page, uint8_t column, const char *text)
+bool oled_print(uint8_t page, uint8_t column, const char *text)
 {
-    oled_set_cursor(page, column);
-    while (*text != '\0') {
-        oled_put_character(*text++);
+    if (!oled_set_cursor(page, column)) {
+        return false;
     }
+    while (*text != '\0') {
+        if (!oled_put_character(*text++)) {
+            return false;
+        }
+    }
+    return true;
 }
 
-void oled_clear_line(uint8_t page)
+bool oled_clear_line(uint8_t page)
 {
     uint8_t zeros[OLED_PACKET_SIZE - 1U] = {0};
-    oled_set_cursor(page, 0U);
-    for (uint8_t column = 0U; column < OLED_WIDTH;
-         column += sizeof(zeros)) {
-        (void) oled_data(zeros, sizeof(zeros));
+    if (!oled_set_cursor(page, 0U)) {
+        return false;
     }
+    for (uint8_t column = 0U; column < OLED_WIDTH; ) {
+        uint8_t remaining = (uint8_t) (OLED_WIDTH - column);
+        uint8_t chunk = (remaining < (uint8_t) sizeof(zeros))
+                            ? remaining
+                            : (uint8_t) sizeof(zeros);
+        if (!oled_data(zeros, chunk)) {
+            return false;
+        }
+        column = (uint8_t) (column + chunk);
+    }
+    return true;
 }
 
 static void oled_clear(void)
 {
     for (uint8_t page = 0U; page < OLED_PAGES; page++) {
-        oled_clear_line(page);
+        if (!oled_clear_line(page)) {
+            break;
+        }
     }
 }
 

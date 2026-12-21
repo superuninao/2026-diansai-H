@@ -3,6 +3,9 @@
 #include "app_config.h"
 #include "k230_link.h"
 
+#define Q6_STOP_RETRY_MS 300U
+#define Q6_STOP_WAIT_TIMEOUT_MS 1500U
+
 static uint16_t abs_x10_delta(int16_t left, int16_t right)
 {
     int16_t delta = left - right;
@@ -103,15 +106,28 @@ TaskQ6Event task_q6_update(TaskQ6State *state, uint32_t elapsed_ms)
         }
     }
 
+    if (state->state == Q6_WAIT_STOP) {
+        if ((uint32_t) (elapsed_ms - state->stop_wait_start_ms) >=
+            Q6_STOP_WAIT_TIMEOUT_MS) {
+            state->state = Q6_DONE;
+            return TASK_Q6_EVENT_DONE;
+        }
+        if ((uint32_t) (elapsed_ms - state->last_stop_tx_ms) >=
+            Q6_STOP_RETRY_MS) {
+            k230_link_send_stop();
+            state->last_stop_tx_ms = elapsed_ms;
+        }
+    }
+
     return event;
 }
 
-void task_q6_stop(TaskQ6State *state)
+void task_q6_stop(TaskQ6State *state, uint32_t now_ms)
 {
-    if (!state->stop_sent) {
-        k230_link_send_stop();
-        state->stop_sent = true;
-    }
+    k230_link_send_stop();
+    state->stop_sent = true;
+    state->stop_wait_start_ms = now_ms;
+    state->last_stop_tx_ms = now_ms;
     state->state = Q6_WAIT_STOP;
 }
 

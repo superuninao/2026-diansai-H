@@ -319,9 +319,11 @@ class FrameReceiver:
             if buffer_length - offset < FRAME_SIZE:
                 break
             frame = bytes(self.buffer[offset:offset + FRAME_SIZE])
-            offset += FRAME_SIZE
             if frame[7] == frame_checksum(frame):
                 frames.append(frame)
+                offset += FRAME_SIZE
+            else:
+                offset += 1
 
         if offset > 0:
             del self.buffer[:offset]
@@ -341,7 +343,7 @@ class EmmV5:
         self.zeroed = False
 
     def stop(self):
-        """立即停止并释放力矩，同时作废软件输出缓存。"""
+        """发送 Emm_V5 急停命令（0xFE 保持力矩停稳），并作废软件输出缓存。"""
         self.uart.write(bytes([self.address, 0xFE, 0x98, 0x00, 0x6B]))
         self.last_position = None
 
@@ -359,7 +361,10 @@ class EmmV5:
 
     def drain_rx(self):
         """清空 Emm_V5 命令回包，避免只发不收导致 UART RX 堆积。"""
-        self.uart.read()
+        try:
+            self.uart.read()
+        except Exception:
+            pass
 
     def move_absolute(self, position, speed_rpm=MOTOR_SPEED_RPM):
         """仅在绝对目标有效变化时发送命令，降低步进串口占用与微抖。"""
@@ -391,7 +396,7 @@ class EmmV5:
         sleep_ms(20)
         self.clear_position()
         sleep_ms(20)
-        self.move_absolute(0)
+        self.move_absolute(MOTOR_MID_POSITION)
 
 
 # ============================================================
@@ -408,7 +413,7 @@ class AlphaBetaObserver:
         self.last_measurement_ms = 0
 
     def update(self, measurement_cm, now_ms):
-        if not self.initialized:
+        if not self.initialized or self.age_ms(now_ms) > VISION_TIMEOUT_MS:
             self.initialized = True
             self.x_cm = measurement_cm
             self.v_cm_s = 0.0
@@ -909,6 +914,10 @@ class BallController:
                     return MOTOR_MID_POSITION
                 return None
 
+        if self.state not in (STATE_TO_CENTER, STATE_TO_POSITIVE,
+                              STATE_TO_NEGATIVE, STATE_DONE):
+            return None
+
         if measurement_valid:
             if self.lost_returning:
                 self.lost_returning = False
@@ -926,13 +935,8 @@ class BallController:
             # 60Hz 下短漏检（<120ms，约 1~6 帧）保持当前倾角不猛回中
             return None
 
-        if self.state not in (STATE_TO_CENTER, STATE_TO_POSITIVE,
-                              STATE_TO_NEGATIVE, STATE_DONE):
-            return None
-
         if (self.state == STATE_TO_POSITIVE and
-                abs(self.position_cm - MOVE_DISTANCE_CM)
-                <= PLUS_SWITCH_ERROR_CM):
+                self.position_cm >= MOVE_DISTANCE_CM - PLUS_SWITCH_ERROR_CM):
             self.set_target(STATE_TO_NEGATIVE, NEGATIVE_TARGET_X)
 
         if self.state == STATE_TO_NEGATIVE:
@@ -1006,7 +1010,7 @@ def control_to_image_x(control_x):
 _ANGLES_16 = np.linspace(0.0, 2.0 * math.pi, 16, endpoint=False)
 _COS_16 = np.cos(_ANGLES_16)
 _SIN_16 = np.sin(_ANGLES_16)
-# 索引 0, 1, 7, 8, 9, 15 对应左右两侧 ±45° 弧段（垂直于水平管道壁，钢球必有明显边）
+# 索引 0, 1, 7, 8, 9, 15 对应左右两侧 ±22.5° 弧段（垂直于水平管道壁，钢球必有明显边）
 _SIDE_ARC_MASK = np.array([
     True, True, False, False, False, False, False, True,
     True, True, False, False, False, False, False, True,
@@ -1068,11 +1072,10 @@ class BallVision:
     def tracking_search_roi(self):
         roi_left, roi_top, roi_w, roi_h = CIRCLE_ROI
         roi_right = roi_left + roi_w
-        if self.filtered_x < 0.0:
+        if self.filtered_x < 0.0 or self.lost_frames >= TRACK_SEARCH_EXPAND_LIMIT:
             return (roi_left, roi_top, roi_w, roi_h)
         half_width = (TRACK_SEARCH_HALF_WIDTH +
-                      min(self.lost_frames, TRACK_SEARCH_EXPAND_LIMIT) *
-                      TRACK_SEARCH_EXPAND_PX)
+                      self.lost_frames * TRACK_SEARCH_EXPAND_PX)
         search_left = max(roi_left, int(self.filtered_x) - half_width)
         search_right = min(roi_right, int(self.filtered_x) + half_width)
         return (search_left, roi_top, max(16, search_right - search_left), roi_h)
@@ -1280,15 +1283,20 @@ def process_host_commands(host_uart, receiver, controller, motor, ball_x,
             else:
                 if task_id == TASK_CAR_LAP:
                     motor.stop()
+                    start_now_ms = now_ms
                 else:
                     motor.prepare_balance()
+                    start_now_ms = monotonic_ms() if HAS_MAIX else now_ms
                 controller.start_task(
-                    task_id, now_ms, ball_x, ball_valid)
+                    task_id, start_now_ms, ball_x, ball_valid)
                 print("TASK_START_ACCEPTED,TASK:%d,LIMIT_MS:%d" % (
                     task_id, controller.time_limit_ms))
             state_changed = True
         elif frame[2] == TYPE_STOP:
-            if controller.task_id != 0:
+            if controller.state in (STATE_IDLE, STATE_ABORTED):
+                state_changed = True
+                continue
+            if controller.is_active():
                 controller.elapsed_ms = max(0, now_ms - controller.start_ms)
             if controller.task_id == TASK_CAR_LAP:
                 print("TASK2_STOP,ELAPSED_MS:%d,WITHIN_20S:%d" % (
@@ -1522,6 +1530,14 @@ def run():
 
             img = cam.read()
             if img is None:
+                sleep_ms(1)
+                now_ms = monotonic_ms()
+                output = controller.update(CENTER_X, False, now_ms, False, CENTER_X)
+                if output is not None:
+                    motor.move_absolute(output)
+                if (now_ms - last_status_ms) >= STATUS_INTERVAL_MS:
+                    send_status(host_uart, controller)
+                    last_status_ms = now_ms
                 continue
 
             t_vis_start = pytime.monotonic_ns()
@@ -1621,16 +1637,16 @@ def run():
                 disp.show(img)
                 last_display_ms = now_ms
     finally:
-        motor.stop()
         try:
-            cam.close()
+            motor.stop()
         except Exception:
             pass
-        if disp is not None:
-            try:
-                disp.close()
-            except Exception:
-                pass
+        for res in (cam, disp, motor_uart, host_uart):
+            if res is not None:
+                try:
+                    res.close()
+                except Exception:
+                    pass
 
 
 if __name__ == "__main__":

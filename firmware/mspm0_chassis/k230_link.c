@@ -11,7 +11,7 @@
 #define K230_TYPE_START_TASK 0x10U
 #define K230_TYPE_STOP_TASK 0x11U
 #define K230_TYPE_STATUS 0x20U
-#define K230_TASK_MIN 0x03U
+#define K230_TASK_MIN 0x02U
 #define K230_TASK_MAX 0x06U
 
 static uint8_t g_rx_frame[K230_FRAME_LENGTH];
@@ -57,6 +57,21 @@ static bool parse_byte(uint8_t value, K230StatusFrame *status)
     if ((frame_checksum(g_rx_frame) != g_rx_frame[7]) ||
         (g_rx_frame[2] != K230_TYPE_STATUS) ||
         (g_rx_frame[3] > K230_STATE_CAR_ONLY)) {
+        /* Resynchronize on any embedded 0xA5 [0x5A ...] inside discarded bytes. */
+        uint8_t i;
+        for (i = 1U; i < K230_FRAME_LENGTH; i++) {
+            if (g_rx_frame[i] == K230_FRAME_HEAD1) {
+                uint8_t rem = (uint8_t) (K230_FRAME_LENGTH - i);
+                if ((rem == 1U) || (g_rx_frame[i + 1U] == K230_FRAME_HEAD2)) {
+                    uint8_t j;
+                    for (j = 0U; j < rem; j++) {
+                        g_rx_frame[j] = g_rx_frame[i + j];
+                    }
+                    g_rx_index = rem;
+                    break;
+                }
+            }
+        }
         return false;
     }
 

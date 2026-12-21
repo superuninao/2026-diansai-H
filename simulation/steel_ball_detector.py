@@ -13,7 +13,6 @@ import argparse
 import csv
 import math
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Optional
 
 import cv2
@@ -187,15 +186,17 @@ class SteelBallDetector:
         height, width = pipe_bgr.shape[:2]
         gray = cv2.cvtColor(pipe_bgr, cv2.COLOR_BGR2GRAY)
         gray = cv2.GaussianBlur(gray, (7, 7), 1.5)
+        min_r = max(4, round(0.11 * height))
+        max_r = max(min_r + 2, round(0.34 * height))
         circles = cv2.HoughCircles(
             gray,
             cv2.HOUGH_GRADIENT,
             dp=1.2,
-            minDist=max(30, height // 2),
+            minDist=max(12, height // 2),
             param1=100,
             param2=24,
-            minRadius=max(12, round(0.11 * height)),
-            maxRadius=max(18, round(0.34 * height)),
+            minRadius=min_r,
+            maxRadius=max_r,
         )
         if circles is None:
             return None
@@ -305,7 +306,8 @@ class SteelBallDetector:
             0.0, min(1.0, (detection.center[0] - pipe_x) / max(pipe_w - 1, 1))
         )
         x_cm = (x_norm - 0.5) * self.pipe_length_cm
-        smooth_cm = (float(self.smooth_x_norm) - 0.5) * self.pipe_length_cm
+        smooth_norm = x_norm if self.smooth_x_norm is None else self.smooth_x_norm
+        smooth_cm = (float(smooth_norm) - 0.5) * self.pipe_length_cm
         return x_norm, x_cm, smooth_cm
 
 
@@ -316,15 +318,17 @@ def independent_hough(
     x, y, w, h = pipe_box
     crop = frame[y : y + h, x : x + w]
     gray = cv2.GaussianBlur(cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY), (7, 7), 1.5)
+    min_r = max(4, round(0.11 * h))
+    max_r = max(min_r + 2, round(0.34 * h))
     circles = cv2.HoughCircles(
         gray,
         cv2.HOUGH_GRADIENT,
         1.2,
-        minDist=max(30, h // 2),
+        minDist=max(12, h // 2),
         param1=100,
         param2=25,
-        minRadius=max(12, round(0.11 * h)),
-        maxRadius=max(18, round(0.34 * h)),
+        minRadius=min_r,
+        maxRadius=max_r,
     )
     if circles is None:
         return None
@@ -412,6 +416,9 @@ def main() -> int:
 
     frame_width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
     frame_height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    if frame_width <= 0 or frame_height <= 0:
+        capture.release()
+        raise SystemExit(f"无法读取视频分辨率：{args.video}")
     fps = capture.get(cv2.CAP_PROP_FPS)
     if not math.isfinite(fps) or fps <= 0:
         fps = 30.0
@@ -450,6 +457,9 @@ def main() -> int:
             args.output_video, fourcc, fps, (frame_width, frame_height)
         )
         if not video_writer.isOpened():
+            capture.release()
+            if csv_file is not None:
+                csv_file.close()
             raise SystemExit(f"无法创建输出视频：{args.output_video}")
 
     total = 0
@@ -458,7 +468,9 @@ def main() -> int:
     max_gap = 0
     confidences: list[float] = []
     y_norms: list[float] = []
-    raw_norms: list[float] = []
+    consecutive_jumps: list[float] = []
+    last_detected_frame: Optional[int] = None
+    last_detected_norm: Optional[float] = None
     cross_errors: list[float] = []
     cross_attempts = 0
 
@@ -476,7 +488,14 @@ def main() -> int:
                 x_norm, x_cm, smooth_cm = detector.position(detection)
                 confidences.append(detection.confidence)
                 y_norms.append(detection.pipe_y_norm)
-                raw_norms.append(x_norm)
+                if (
+                    last_detected_frame is not None
+                    and last_detected_norm is not None
+                    and total == last_detected_frame + 1
+                ):
+                    consecutive_jumps.append(abs(x_norm - last_detected_norm))
+                last_detected_frame = total
+                last_detected_norm = x_norm
                 if args.validate and total % 30 == 0:
                     cross_attempts += 1
                     check = independent_hough(frame, detection.pipe_box)
@@ -493,7 +512,9 @@ def main() -> int:
 
             if csv_writer is not None:
                 if detection is None:
-                    csv_writer.writerow([total, f"{total / fps:.6f}", 0])
+                    csv_writer.writerow(
+                        [total, f"{total / fps:.6f}", 0, "", "", "", "", "", "", "", ""]
+                    )
                 else:
                     csv_writer.writerow(
                         [
@@ -542,8 +563,8 @@ def main() -> int:
             "ball vertical position in pipe, median/std: "
             f"{np.median(y_norms):.4f}/{np.std(y_norms):.4f}"
         )
-    if len(raw_norms) > 1:
-        jumps = np.abs(np.diff(raw_norms))
+    if consecutive_jumps:
+        jumps = np.array(consecutive_jumps, dtype=np.float64)
         print(
             "frame-to-frame |dx| norm p95/max: "
             f"{np.percentile(jumps, 95):.5f}/{np.max(jumps):.5f}"

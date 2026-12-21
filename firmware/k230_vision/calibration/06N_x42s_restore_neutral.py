@@ -54,11 +54,11 @@ TEST_ACCELERATION = 10
 RELATIVE_TO_CURRENT_MODE = 0x02
 NO_SYNC = 0x00
 
+# Session-specific mechanical neutral target; re-measure after reassembly.
 EXPECTED_FINAL_DEG = -1.7853
 EXPECTED_FINAL_TOLERANCE_DEG = 0.30
-DEG_PER_PULSE = 360.0 / (200.0 * 16.0)
+SUPPORTED_MICROSTEPS = (16, 32)
 MAX_CORRECTION_DEG = 3.00
-MAX_CORRECTION_PULSES = 27
 
 MIN_OUTWARD_DELTA_DEG = 0.20
 MAX_OUTWARD_DELTA_DEG = 3.20
@@ -76,6 +76,7 @@ BUTTON_LONG_PRESS_MS = 1200
 uart = None
 key = None
 completed = False
+motion_armed = False
 abort_sent = False
 
 
@@ -150,6 +151,7 @@ def receive_frame(expected_code, expected_length, timeout_ms):
                     received[offset] == MOTOR_ADDRESS
                     and received[offset + 1] == expected_code
                     and len(received) - offset >= expected_length
+                    and received[offset + expected_length - 1] == FIXED_CHECKSUM
                 ):
                     frame = bytes(received[offset:offset + expected_length])
                     return frame, bytes(received)
@@ -357,11 +359,10 @@ def state_is_safe(state, settling=False):
     )
 
 
-def correction_from_position(position_deg):
+def correction_from_position(position_deg, microstep):
+    deg_per_pulse = 360.0 / (200.0 * microstep)
     error_deg = EXPECTED_FINAL_DEG - position_deg
-    pulses = int(abs(error_deg) / DEG_PER_PULSE + 0.5)
-    if pulses > MAX_CORRECTION_PULSES:
-        pulses = MAX_CORRECTION_PULSES
+    pulses = int(abs(error_deg) / deg_per_pulse + 0.5)
     # DIR1 decreases the reported angle; DIR0 increases it.
     direction = 0x01 if error_deg < 0.0 else 0x00
     return error_deg, direction, pulses
@@ -396,10 +397,10 @@ def wait_for_motion(label, baseline_deg, returning):
             if settled and abs(delta_deg) <= RETURN_TOLERANCE_DEG:
                 return state
         else:
-            if (
-                settled
-                and MIN_OUTWARD_DELTA_DEG <= abs(delta_deg)
-                    <= MAX_OUTWARD_DELTA_DEG
+            if settled and abs(delta_deg) <= MAX_OUTWARD_DELTA_DEG and (
+                abs(delta_deg) >= MIN_OUTWARD_DELTA_DEG
+                or abs(state["position_deg"] - EXPECTED_FINAL_DEG)
+                <= EXPECTED_FINAL_TOLERANCE_DEG
             ):
                 return state
 
@@ -417,7 +418,7 @@ class DebouncedButton:
         self.raw = pin.value()
         self.stable = self.raw
         self.raw_changed_ms = time.ticks_ms()
-        self.pressed_ms = 0
+        self.pressed_ms = None
 
     def update(self, now_ms):
         raw = self.pin.value()
@@ -433,7 +434,10 @@ class DebouncedButton:
             if raw == 0:
                 self.pressed_ms = now_ms
                 return "down"
+            if self.pressed_ms is None:
+                return None
             duration_ms = time.ticks_diff(now_ms, self.pressed_ms)
+            self.pressed_ms = None
             if duration_ms >= BUTTON_LONG_PRESS_MS:
                 return "long"
             return "short"
@@ -489,8 +493,13 @@ try:
     microstep = 256 if microstep_raw == 0 else microstep_raw
     initial = parse_state(initial_frame)
     baseline_deg = initial["position_deg"]
+    max_correction_pulses = int(
+        MAX_CORRECTION_DEG / (360.0 / (200.0 * microstep)) + 0.5
+    ) if microstep > 0 else 0
     initial_error_deg, initial_direction, initial_pulses = (
-        correction_from_position(initial["position_deg"])
+        correction_from_position(initial["position_deg"], microstep)
+        if microstep > 0
+        else (0.0, 0x00, 0)
     )
 
     print(
@@ -523,7 +532,7 @@ try:
         firmware_raw >= 200
         and hardware_series == 2
         and hardware_type == 3
-        and microstep == 16
+        and microstep in SUPPORTED_MICROSTEPS
         and initial["bus_mv"] >= 9000
         and initial["rpm"] == 0
         and abs(initial["error_deg"]) <= MAX_POSITION_ERROR_DEG
@@ -532,7 +541,7 @@ try:
         and initial["encoder_ready"]
         and initial["calibration_ready"]
         and abs(initial_error_deg) <= MAX_CORRECTION_DEG
-        and initial_pulses <= MAX_CORRECTION_PULSES
+        and initial_pulses <= max_correction_pulses
     )
     if not preflight_ok:
         raise RuntimeError("preflight_not_safe")
@@ -551,6 +560,7 @@ try:
         time.sleep_ms(5)
 
     print("S06N_ARMED,BEGIN")
+    motion_armed = True
     if not enable_motor():
         raise RuntimeError("enable_failed")
     time.sleep_ms(80)
@@ -561,13 +571,13 @@ try:
     armed_state = parse_state(armed_frame)
     baseline_deg = armed_state["position_deg"]
     correction_error_deg, correction_direction, correction_pulses = (
-        correction_from_position(baseline_deg)
+        correction_from_position(baseline_deg, microstep)
     )
     if (
         not state_is_safe(armed_state, settling=True)
         or armed_state["rpm"] != 0
         or abs(correction_error_deg) > MAX_CORRECTION_DEG
-        or correction_pulses > MAX_CORRECTION_PULSES
+        or correction_pulses > max_correction_pulses
     ):
         raise RuntimeError("armed_state_not_safe")
     print("S06N_BASELINE,POS_DEG:%+.4f" % baseline_deg)
@@ -620,7 +630,7 @@ except KeyboardInterrupt:
 except BaseException as error:
     print("S06N_ERROR,%s" % error)
 finally:
-    if not completed:
+    if motion_armed and not completed:
         raw_stop_disable("cleanup_after_failure")
     uart = None
     key = None

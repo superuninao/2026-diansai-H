@@ -121,6 +121,7 @@ def query(code, expected_length):
                     received[offset] == MOTOR_ADDRESS
                     and received[offset + 1] == code
                     and len(received) - offset >= expected_length
+                    and received[offset + expected_length - 1] == FIXED_CHECKSUM
                 ):
                     frame = bytes(received[offset:offset + expected_length])
                     return frame, bytes(received)

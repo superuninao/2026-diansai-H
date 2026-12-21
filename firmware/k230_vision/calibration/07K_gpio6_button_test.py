@@ -4,6 +4,7 @@ Wiring: header IO6 -> normally-open button -> K230 GND.
 This script does not initialize the camera, UART, or motor.
 """
 
+import os
 import time
 
 from machine import FPIOA
@@ -32,6 +33,7 @@ print("S07K_READY,PRESS_BUTTON")
 
 try:
     while True:
+        os.exitpoint()
         now_ms = time.ticks_ms()
         level = key.value()
 

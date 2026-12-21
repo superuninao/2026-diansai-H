@@ -1,6 +1,7 @@
 """MSPM0G3507 + CanMV K230 赛题2至6统一任务程序。"""
 
 import gc
+import os
 import time
 
 from machine import FPIOA, UART
@@ -247,9 +248,11 @@ class FrameReceiver:
             if buffer_length - offset < FRAME_SIZE:
                 break
             frame = self.buffer[offset:offset + FRAME_SIZE]
-            offset += FRAME_SIZE
             if frame[7] == frame_checksum(frame):
                 frames.append(frame)
+                offset += FRAME_SIZE
+            else:
+                offset += 1
 
         # CanMV 的 bytearray 不支持 del；切片保留半帧或末尾帧头。
         if offset > 0:
@@ -270,7 +273,7 @@ class EmmV5:
         self.zeroed = False
 
     def stop(self):
-        """立即停止并释放力矩，同时作废软件输出缓存。"""
+        """发送 Emm_V5 急停命令（0xFE 保持力矩停稳），并作废软件输出缓存。"""
         self.uart.write(bytes([self.address, 0xFE, 0x98, 0x00, 0x6B]))
         self.last_position = None
 
@@ -375,7 +378,7 @@ class AlphaBetaObserver:
         return self.x_cm, self.v_cm_s
 
     def age_ms(self, now_ms):
-        if not self.initialized or self.last_measurement_ms == 0:
+        if not self.initialized:
             return VISION_TIMEOUT_MS + 1
         return time.ticks_diff(now_ms, self.last_measurement_ms)
 
@@ -417,10 +420,10 @@ class BallController:
         self.output_position = 0
         self.last_control_ms = 0
         self.lost_returning = False
-        self.stable_started_ms = 0
+        self.stable_started_ms = None
         self.stable_last_position_cm = 0.0
         self.stable_velocity_cm_s = 0.0
-        self.stable_last_ms = 0
+        self.stable_last_ms = None
         self.done_ms = 0
         self.assist_mode = "0"
         self.assist_candidate = "0"
@@ -460,8 +463,7 @@ class BallController:
             self.state = STATE_TO_POSITIVE
             self.target_x = POSITIVE_TARGET_X
             self.positive_peak_cm = self.position_cm
-            if abs(self.position_cm - MOVE_DISTANCE_CM) \
-                    <= PLUS_SWITCH_ERROR_CM:
+            if self.position_cm >= MOVE_DISTANCE_CM - PLUS_SWITCH_ERROR_CM:
                 self.set_target(STATE_TO_NEGATIVE, NEGATIVE_TARGET_X)
         elif task_id in (TASK_CENTER_TO_B, TASK_CENTER_LAP):
             self.state = STATE_TO_CENTER
@@ -475,7 +477,6 @@ class BallController:
         elif task_id == TASK_ARBITRARY_LAP:
             self.state = STATE_CAPTURE_TARGET
             self.target_x = CENTER_X
-            self.capture_samples_cm.append(self.position_cm)
         return True
 
     def try_lock_captured_target(self):
@@ -561,10 +562,10 @@ class BallController:
         self.brake_active = False
         self.positive_brake_blocked = False
         self.assist_cooldown_ms = 0
-        self.stable_started_ms = 0
+        self.stable_started_ms = None
         self.stable_last_position_cm = 0.0
         self.stable_velocity_cm_s = 0.0
-        self.stable_last_ms = 0
+        self.stable_last_ms = None
         self.reset_assist()
 
     def set_target(self, state, target_x):
@@ -778,7 +779,7 @@ class BallController:
 
     def update_stable_velocity(self, position_cm, now_ms):
         """用完成判定的位置源独立估速，避免原始圆心速度尖峰或滞后。"""
-        if self.stable_last_ms == 0:
+        if self.stable_last_ms is None:
             self.stable_last_position_cm = position_cm
             self.stable_velocity_cm_s = 0.0
             self.stable_last_ms = now_ms
@@ -841,6 +842,9 @@ class BallController:
                     ))
                     return MOTOR_MID_POSITION
                 return None
+        if self.state not in (STATE_TO_CENTER, STATE_TO_POSITIVE,
+                              STATE_TO_NEGATIVE, STATE_DONE):
+            return None
         if measurement_valid:
             if self.lost_returning:
                 self.lost_returning = False
@@ -857,13 +861,9 @@ class BallController:
         else:
             # 参考控制器在短漏检期间不重复使用旧坐标驱动 PID。
             return None
-        if self.state not in (STATE_TO_CENTER, STATE_TO_POSITIVE,
-                              STATE_TO_NEGATIVE, STATE_DONE):
-            return None
 
         if (self.state == STATE_TO_POSITIVE and
-                abs(self.position_cm - MOVE_DISTANCE_CM)
-                <= PLUS_SWITCH_ERROR_CM):
+                self.position_cm >= MOVE_DISTANCE_CM - PLUS_SWITCH_ERROR_CM):
             self.set_target(STATE_TO_NEGATIVE, NEGATIVE_TARGET_X)
 
         if self.state == STATE_TO_NEGATIVE:
@@ -880,7 +880,7 @@ class BallController:
                 and self.assist_candidate == "0"
                 and abs(self.theta_deg) <= FINAL_STABLE_ANGLE_DEG)
             if final_inside:
-                if self.stable_started_ms == 0:
+                if self.stable_started_ms is None:
                     self.stable_started_ms = now_ms
                 elif time.ticks_diff(now_ms, self.stable_started_ms) \
                         >= FINAL_STABLE_MS:
@@ -888,7 +888,7 @@ class BallController:
                     self.done_ms = now_ms
                     self.reset_assist()
             else:
-                self.stable_started_ms = 0
+                self.stable_started_ms = None
 
         dt_ms = time.ticks_diff(now_ms, self.last_control_ms)
         if dt_ms < CONTROL_INTERVAL_MS:
@@ -1130,7 +1130,10 @@ def process_host_commands(host_uart, receiver, controller, motor, ball_x,
                     task_id, controller.time_limit_ms))
             state_changed = True
         elif frame[2] == TYPE_STOP:
-            if controller.task_id != 0:
+            if controller.state in (STATE_IDLE, STATE_ABORTED):
+                state_changed = True
+                continue
+            if controller.is_active():
                 controller.elapsed_ms = max(
                     0, time.ticks_diff(now_ms, controller.start_ms))
             if controller.task_id == TASK_CAR_LAP:
@@ -1317,29 +1320,34 @@ def run():
     vision = BallVision()
     receiver = FrameReceiver()
 
-    sensor = Sensor()
-    sensor.reset()
-    sensor.set_framesize(width=IMG_W, height=IMG_H)
-    sensor.set_pixformat(Sensor.RGB565)
-    sensor.set_hmirror(SENSOR_HMIRROR)
-    sensor.set_vflip(SENSOR_VFLIP)
-    if MANUAL_EXPOSURE_US > 0:
-        sensor.auto_exposure(False)
-        sensor.exposure(MANUAL_EXPOSURE_US)
-    Display.init(Display.ST7701, to_ide=True)
-    MediaManager.init()
-    sensor.run()
-    time.sleep(1)
-
-    last_status_ms = time.ticks_ms()
-    last_display_ms = last_status_ms
-    last_tuning_report_ms = last_status_ms
-    last_measurement = BallMeasurement()
-    send_status(host_uart, controller)
-    print("INTEGRATED_UART_READY,TASKS:2,3,4,5,6,ITER:%d" %
-          PROGRAM_ITERATION)
+    sensor = None
+    display_initialized = False
+    media_initialized = False
     frame_count = 0
     try:
+        sensor = Sensor()
+        sensor.reset()
+        sensor.set_framesize(width=IMG_W, height=IMG_H)
+        sensor.set_pixformat(Sensor.RGB565)
+        sensor.set_hmirror(SENSOR_HMIRROR)
+        sensor.set_vflip(SENSOR_VFLIP)
+        if MANUAL_EXPOSURE_US > 0:
+            sensor.auto_exposure(False)
+            sensor.exposure(MANUAL_EXPOSURE_US)
+        Display.init(Display.ST7701, to_ide=True)
+        display_initialized = True
+        MediaManager.init()
+        media_initialized = True
+        sensor.run()
+        time.sleep(1)
+
+        last_status_ms = time.ticks_ms()
+        last_display_ms = last_status_ms
+        last_tuning_report_ms = last_status_ms
+        last_measurement = BallMeasurement()
+        send_status(host_uart, controller)
+        print("INTEGRATED_UART_READY,TASKS:2,3,4,5,6,ITER:%d" %
+              PROGRAM_ITERATION)
         while True:
             # 霍夫圆检测可能产生长帧，先处理握手并立即应答，避免 MCU
             # 在首个视觉结果产生之前误判 K230 离线。
@@ -1438,14 +1446,31 @@ def run():
                 last_display_ms = now_ms
 
             frame_count += 1
-            if frame_count >= 300:
+            if (not controller.is_active() and frame_count >= 50) or frame_count >= 600:
                 gc.collect()
                 frame_count = 0
     finally:
-        motor.stop()
-        sensor.stop()
-        Display.deinit()
-        MediaManager.deinit()
+        try:
+            motor.stop()
+        except Exception:
+            pass
+        if sensor is not None:
+            try:
+                sensor.stop()
+            except Exception:
+                pass
+        if display_initialized:
+            try:
+                Display.deinit()
+            except Exception:
+                pass
+        if media_initialized:
+            try:
+                os.exitpoint(os.EXITPOINT_ENABLE_SLEEP)
+                time.sleep_ms(100)
+                MediaManager.deinit()
+            except Exception:
+                pass
 
 
 if __name__ == "__main__":

@@ -26,6 +26,7 @@ void task_q3_start(TaskQ3State *state)
 
 void task_q3_cancel(TaskQ3State *state)
 {
+    k230_link_send_stop();
     state->status = TASK_Q3_IDLE;
     state->ack_received = false;
     state->status_received = false;
@@ -47,18 +48,18 @@ TaskQ3Status task_q3_update(TaskQ3State *state, uint32_t elapsed_ms)
             (link_status.state == K230_STATE_TO_NEGATIVE)) {
             state->ack_received = true;
         } else if (link_status.state == K230_STATE_DONE) {
-            state->ack_received = true;
-            state->status = TASK_Q3_DONE;
-            return state->status;
+            if (state->ack_received) {
+                state->status = TASK_Q3_DONE;
+                return state->status;
+            }
         } else if ((link_status.state == K230_STATE_BALL_LOST) ||
             (link_status.state == K230_STATE_TIMEOUT) ||
             (link_status.state == K230_STATE_ABORTED) ||
             (link_status.state == K230_STATE_ERROR)) {
-            state->status = TASK_Q3_REMOTE_ERROR;
-            return state->status;
-        } else if ((link_status.state == K230_STATE_HOLD_TARGET) &&
-            link_status.valid) {
-            state->status_received = true;
+            if (state->ack_received) {
+                state->status = TASK_Q3_REMOTE_ERROR;
+                return state->status;
+            }
         }
     }
 

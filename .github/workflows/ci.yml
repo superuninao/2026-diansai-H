@@ -40,3 +40,11 @@ jobs:
 
       - name: Run MaixCAM2 offline protocol & vision unit tests
         run: python upgrade_maixcam2/test_offline_logic.py
+
+      - name: Verify simulation unittest discovery
+        run: python -m unittest discover -s simulation -v
+
+      - name: Syntax check web recorder JavaScript
+        run: |
+          node --check tools/web_record/server.js
+          node --check tools/web_record/public/app.js

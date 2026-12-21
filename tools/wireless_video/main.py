@@ -53,6 +53,12 @@ def request_wifi_connect(wlan, attempt, elapsed_s):
         "s"
     )
 
+    if attempt > 1:
+        try:
+            wlan.disconnect()
+        except BaseException:
+            pass
+
     try:
         wlan.connect(WIFI_SSID, WIFI_PASSWORD)
         return True
@@ -79,41 +85,41 @@ class CompetitionRtspServer(rtsp_module.RtspServer):
             while self.start_stream:
                 os.exitpoint()
                 self.encoder.GetStream(self.venc_chn, stream_data)
+                try:
+                    timestamp_ms = 1000 + (frame_index * 1000) // VIDEO_FPS
 
-                timestamp_ms = 1000 + (frame_index * 1000) // VIDEO_FPS
-
-                for pack_idx in range(0, stream_data.pack_cnt):
-                    encoded_data = bytes(
-                        uctypes.bytearray_at(
-                            stream_data.data[pack_idx],
-                            stream_data.data_size[pack_idx]
+                    for pack_idx in range(0, stream_data.pack_cnt):
+                        encoded_data = bytes(
+                            uctypes.bytearray_at(
+                                stream_data.data[pack_idx],
+                                stream_data.data_size[pack_idx]
+                            )
                         )
-                    )
 
-                    stream_type = stream_data.stream_type[pack_idx]
+                        stream_type = stream_data.stream_type[pack_idx]
 
-                    if stream_type == self.encoder.STREAM_TYPE_HEADER:
-                        h264_header = encoded_data
+                        if stream_type == self.encoder.STREAM_TYPE_HEADER:
+                            h264_header = encoded_data
 
-                    elif (
-                        stream_type == self.encoder.STREAM_TYPE_I
-                        and h264_header is not None
-                    ):
+                        elif (
+                            stream_type == self.encoder.STREAM_TYPE_I
+                            and h264_header is not None
+                        ):
+                            self.rtspserver.rtspserver_sendvideodata(
+                                self.session_name,
+                                h264_header,
+                                len(h264_header),
+                                timestamp_ms
+                            )
+
                         self.rtspserver.rtspserver_sendvideodata(
                             self.session_name,
-                            h264_header,
-                            len(h264_header),
+                            encoded_data,
+                            stream_data.data_size[pack_idx],
                             timestamp_ms
                         )
-
-                    self.rtspserver.rtspserver_sendvideodata(
-                        self.session_name,
-                        encoded_data,
-                        stream_data.data_size[pack_idx],
-                        timestamp_ms
-                    )
-
-                self.encoder.ReleaseStream(self.venc_chn, stream_data)
+                finally:
+                    self.encoder.ReleaseStream(self.venc_chn, stream_data)
                 frame_index += 1
 
         except KeyboardInterrupt as e:
@@ -128,6 +134,11 @@ class CompetitionRtspServer(rtsp_module.RtspServer):
 
 
 def connect_wifi_forever():
+    if WIFI_SSID in ("", "YOUR_WIFI_SSID") or WIFI_PASSWORD == "YOUR_WIFI_PASSWORD":
+        raise RuntimeError(
+            "Please replace WIFI_SSID and WIFI_PASSWORD placeholders at lines 23-24 before deployment."
+        )
+
     wlan = network.WLAN(network.STA_IF)
     wlan.active(True)
 
@@ -142,54 +153,74 @@ def connect_wifi_forever():
     last_connect_time = start_time - WIFI_RETRY_INTERVAL_S
     last_status_time = start_time
 
-    while not wlan.isconnected():
-        os.exitpoint()
-        now = time.time()
-        elapsed_s = now - start_time
+    while True:
+        while not wlan.isconnected():
+            os.exitpoint()
+            now = time.time()
+            elapsed_s = now - start_time
 
-        if now - last_connect_time >= WIFI_RETRY_INTERVAL_S:
-            attempt += 1
-            request_wifi_connect(wlan, attempt, elapsed_s)
-            last_connect_time = now
+            if now - last_connect_time >= WIFI_RETRY_INTERVAL_S:
+                attempt += 1
+                request_wifi_connect(wlan, attempt, elapsed_s)
+                last_connect_time = now
 
-        if now - last_status_time >= WIFI_STATUS_INTERVAL_S:
-            print(
-                "Waiting for Wi-Fi:",
-                int(elapsed_s),
-                "seconds elapsed; next connect attempt in",
-                max(0, int(WIFI_RETRY_INTERVAL_S - (now - last_connect_time))),
-                "seconds"
-            )
-            last_status_time = now
+            if now - last_status_time >= WIFI_STATUS_INTERVAL_S:
+                print(
+                    "Waiting for Wi-Fi:",
+                    int(elapsed_s),
+                    "seconds elapsed; next connect attempt in",
+                    max(0, int(WIFI_RETRY_INTERVAL_S - (now - last_connect_time))),
+                    "seconds"
+                )
+                last_status_time = now
 
-        time.sleep(1)
+            time.sleep(1)
 
-    while wlan.ifconfig()[0] == "0.0.0.0":
-        os.exitpoint()
-        time.sleep_ms(200)
+        dhcp_start = time.time()
+        while wlan.isconnected() and safe_ifconfig(wlan)[0] == "0.0.0.0":
+            os.exitpoint()
+            if time.time() - dhcp_start >= 20:
+                print("DHCP timeout (20s); retrying Wi-Fi connection...")
+                try:
+                    wlan.disconnect()
+                except BaseException:
+                    pass
+                break
+            time.sleep_ms(200)
 
-    ip, mask, gateway, dns = safe_ifconfig(wlan)
-    print("PASS: Wi-Fi connected")
-    print("Network information:", (ip, mask, gateway, dns))
-    return wlan
+        ip, mask, gateway, dns = safe_ifconfig(wlan)
+        if wlan.isconnected() and ip != "0.0.0.0":
+            print("PASS: Wi-Fi connected")
+            print("Network information:", (ip, mask, gateway, dns))
+            return wlan
 
 
 def stop_media_pipeline(server):
     print("Stopping RTSP streaming thread...")
     server.start_stream = False
 
+    wait_start = time.time()
     while not server.runthread_over:
+        if time.time() - wait_start >= 5:
+            print("Warning: RTSP streaming thread stop timed out after 5s")
+            break
         time.sleep(0.1)
 
     print("RTSP streaming thread stopped")
     server.runthread_over = False
 
     print("Stopping camera and H.264 encoder...")
-    server.sensor.stop()
-    del server.link
-    server.encoder.Stop(server.venc_chn)
-    server.encoder.Destroy(server.venc_chn)
-    MediaManager.deinit()
+    for step in (
+        lambda: server.sensor.stop(),
+        lambda: delattr(server, "link") if hasattr(server, "link") else None,
+        lambda: server.encoder.Stop(server.venc_chn),
+        lambda: server.encoder.Destroy(server.venc_chn),
+        lambda: MediaManager.deinit(),
+    ):
+        try:
+            step()
+        except BaseException as e:
+            print("Cleanup step warning:", e)
     print("Camera, encoder and media buffers released")
 
 

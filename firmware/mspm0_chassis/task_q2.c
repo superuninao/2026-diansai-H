@@ -16,6 +16,10 @@ void task_q2_reset(TaskQ2State *state)
 bool task_q2_update(TaskQ2State *state, uint8_t active_count,
     int32_t distance_count, uint16_t elapsed_ms)
 {
+    if (distance_count >= Q2_FAILSAFE_STOP_COUNTS) {
+        return true;
+    }
+
     if (!state->ready) {
         if ((active_count >= Q2_NORMAL_MIN) &&
             (active_count <= Q2_NORMAL_MAX)) {

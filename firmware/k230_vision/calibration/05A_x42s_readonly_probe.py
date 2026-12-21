@@ -124,6 +124,10 @@ def query(command, expected_code, expected_length=None):
                     if frame_length < 4:
                         continue
                     if len(received) - offset >= frame_length:
+                        if received[offset + frame_length - 1] != FIXED_CHECKSUM:
+                            continue
+                        if expected_length is not None and declared_length != expected_length:
+                            continue
                         frame = bytes(
                             received[offset:offset + frame_length]
                         )

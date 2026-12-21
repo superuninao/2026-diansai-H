@@ -57,6 +57,10 @@ void motor_soft_stop(uint8_t left_duty, uint8_t right_duty,
     uint8_t step_percent, uint32_t step_ms, uint8_t brake_duty,
     uint32_t brake_ms)
 {
+    if (step_percent == 0U) {
+        motor_short_brake(brake_duty, brake_ms);
+        return;
+    }
     motor_set_forward_direction();
     while ((left_duty > 0U) || (right_duty > 0U)) {
         left_duty = (left_duty > step_percent)

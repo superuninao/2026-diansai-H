@@ -10,7 +10,7 @@
   2. `02_ball_visual_only.py` — 纯视觉钢球检测稳态验收
   3. `03_position_calibration.py` — `-5 / 0 / +5 cm` 三点像素标定
   4. `04_ball_state_estimator.py` — 位置与速度观测器实测
-  5. `05_motor_calibration.py`、`05A` ~ `05C` — Emm_V5 / X42S 串口只读探针、反馈核验与微幅点动
+  5. `05A` ~ `05C` — Emm_V5 / X42S 串口只读探针、反馈核验与微幅点动（兼容 16 / 32 细分动态换算）
   6. `06N_x42s_restore_neutral.py` — 手动回水平零位工具
   7. `07K_gpio6_button_test.py` — 外接按键独立测试
   8. `uart2_rx_test.py` — 与 MSPM0G3507 串口帧回环测试

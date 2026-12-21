@@ -35,22 +35,36 @@ ButtonEvent button_update_10ms(ButtonState *state, ButtonId id,
     if ((state->debounce_ms >= BUTTON_DEBOUNCE_MS) &&
         (state->stable_pressed != raw_pressed)) {
         state->stable_pressed = raw_pressed;
-        if (!state->stable_pressed) {
-            uint16_t released_ms = state->pressed_ms;
+        if (state->stable_pressed) {
             state->pressed_ms = 0U;
-            *hold_ms = released_ms;
-            if (released_ms >= BUTTON_LONG_PRESS_MS) {
-                return BUTTON_EVENT_LONG;
+            state->long_fired = false;
+        } else {
+            uint16_t released_ms = state->pressed_ms;
+            bool already_fired = state->long_fired;
+            state->pressed_ms = 0U;
+            state->long_fired = false;
+            if (hold_ms != 0) {
+                *hold_ms = released_ms;
             }
-            if (released_ms >= 50U) {
+            if (!already_fired && (released_ms >= 50U)) {
                 return BUTTON_EVENT_SHORT;
             }
+            return BUTTON_EVENT_NONE;
         }
     }
 
     if (state->stable_pressed && (state->pressed_ms < 60000U)) {
         state->pressed_ms += 10U;
+        if (!state->long_fired && (state->pressed_ms >= BUTTON_LONG_PRESS_MS)) {
+            state->long_fired = true;
+            if (hold_ms != 0) {
+                *hold_ms = state->pressed_ms;
+            }
+            return BUTTON_EVENT_LONG;
+        }
     }
-    *hold_ms = state->pressed_ms;
+    if (hold_ms != 0) {
+        *hold_ms = state->pressed_ms;
+    }
     return BUTTON_EVENT_NONE;
 }

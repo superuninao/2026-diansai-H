@@ -113,11 +113,18 @@ static void task_start(TaskManager *manager)
 static void task_emergency_stop(TaskManager *manager)
 {
     manager->running = false;
-    manager->elapsed_ms = timebase_millis() - manager->start_ms;
+    if (!(task_mode_is_q5_lap(manager->selected_mode) &&
+            manager->q5.detected_a)) {
+        manager->elapsed_ms = timebase_millis() - manager->start_ms;
+    }
     if (manager->selected_mode == TASK_MODE_Q3) {
         task_q3_cancel(&manager->q3);
     } else if (manager->selected_mode == TASK_MODE_Q6) {
-        task_q6_stop(&manager->q6);
+        k230_link_send_stop();
+        task_q6_reset(&manager->q6);
+    } else if ((manager->selected_mode == TASK_MODE_Q4) ||
+        (manager->selected_mode == TASK_MODE_Q5)) {
+        k230_link_send_stop();
     }
     motor_short_brake(Q4_HOLD_BRAKE_DUTY_PERCENT, Q4_HOLD_BRAKE_MS);
     task_stop_output(manager);
@@ -135,7 +142,7 @@ static void task_finish_q2(TaskManager *manager)
 static void task_finish_q4(TaskManager *manager)
 {
     manager->running = false;
-    motor_stop();
+    k230_link_send_stop();
     manager->elapsed_ms = timebase_millis() - manager->start_ms;
     manager->finished = true;
     task_stop_output(manager);
@@ -152,6 +159,9 @@ static void task_finish_q3(TaskManager *manager)
 static void task_fail_remote(TaskManager *manager)
 {
     manager->running = false;
+    if (manager->selected_mode == TASK_MODE_Q3) {
+        k230_link_send_stop();
+    }
     manager->elapsed_ms = timebase_millis() - manager->start_ms;
     manager->finished = false;
     task_stop_output(manager);
@@ -160,7 +170,7 @@ static void task_fail_remote(TaskManager *manager)
 static void task_finish_q5(TaskManager *manager)
 {
     manager->running = false;
-    motor_stop();
+    k230_link_send_stop();
     if (!manager->q5.detected_a) {
         manager->elapsed_ms = timebase_millis() - manager->start_ms;
     }
@@ -170,9 +180,8 @@ static void task_finish_q5(TaskManager *manager)
 
 static void task_stop_q6_at_a(TaskManager *manager)
 {
-    motor_stop();
     task_stop_output(manager);
-    task_q6_stop(&manager->q6);
+    task_q6_stop(&manager->q6, manager->elapsed_ms);
 }
 
 static void task_finish_q6(TaskManager *manager)
@@ -443,19 +452,33 @@ void task_manager_render(const TaskManager *manager)
 {
     char line[22];
 
-    oled_clear_line(0U);
+    if (!oled_clear_line(0U)) {
+        return;
+    }
     format_mode(line, manager);
-    oled_print(0U, 0U, line);
+    if (!oled_print(0U, 0U, line)) {
+        return;
+    }
 
-    oled_clear_line(2U);
+    if (!oled_clear_line(2U)) {
+        return;
+    }
     format_time(line, manager->elapsed_ms);
-    oled_print(2U, 0U, line);
+    if (!oled_print(2U, 0U, line)) {
+        return;
+    }
 
-    oled_clear_line(4U);
+    if (!oled_clear_line(4U)) {
+        return;
+    }
     format_encoders(line);
-    oled_print(4U, 0U, line);
+    if (!oled_print(4U, 0U, line)) {
+        return;
+    }
 
-    oled_clear_line(6U);
+    if (!oled_clear_line(6U)) {
+        return;
+    }
     format_distance(line, manager);
-    oled_print(6U, 0U, line);
+    (void) oled_print(6U, 0U, line);
 }

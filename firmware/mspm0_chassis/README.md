@@ -138,3 +138,10 @@ the same one-lap chassis speed and trim as `Q:4`.
 - Page 2: elapsed time.
 - Page 4: left and right encoder counts.
 - Page 6: average distance count and active grayscale channel count.
+
+## Engineering Notes (2026-12 Code Audit)
+
+- `k230_link.c` now permits `START(2..6)` and resynchronizes embedded `A5 5A` headers after checksum errors.
+- `task_manager.c` / `task_q3.c` / `task_q6.c` now transmit `STOP` on Q3 cancel/fault, Q4/Q5 completion, and emergency stop; Q3 ignores stale pre-ACK `DONE/ABORTED` frames; Q6 `Q6_WAIT_STOP` retries `STOP` every 300 ms with a 1500 ms timeout.
+- `encoder.c` clears latched GPIO flags before pin read; `button.c` fires `BUTTON_EVENT_LONG` immediately on hold threshold (no need to release during emergency stop); `oled.c` clamps `oled_clear_line` to 128 columns and aborts render immediately on I2C timeout.
+- **Recommended next hardware upgrade in CCS SysConfig**: `UART_K230` currently polls the 4-byte hardware RX FIFO in the main loop; enabling `UART_K230` RX interrupt + ring buffer in `empty.syscfg` will eliminate potential RX FIFO overruns during OLED I2C updates.

@@ -23,10 +23,12 @@ if ([string]::IsNullOrWhiteSpace($RtspUrl)) {
     )
 }
 
-$rtspUri = [System.Uri]$RtspUrl
-if ($rtspUri.Scheme -ne "rtsp") {
-    throw "RTSP URL must start with rtsp://: $RtspUrl"
+$RtspUrl = $RtspUrl.Trim()
+$rtspUri = $null
+if (-not [System.Uri]::TryCreate($RtspUrl, [System.UriKind]::Absolute, [ref]$rtspUri) -or $rtspUri.Scheme -ne "rtsp") {
+    throw "Invalid RTSP URL (must start with rtsp://): $RtspUrl"
 }
+$rtspPort = if ($rtspUri.Port -gt 0) { $rtspUri.Port } else { 554 }
 
 $resolvedAddresses = @(
     [System.Net.Dns]::GetHostAddresses($rtspUri.DnsSafeHost) |
@@ -44,7 +46,7 @@ $rtspProbe = New-Object System.Net.Sockets.TcpClient
 try {
     $connectResult = $rtspProbe.BeginConnect(
         $resolvedRtspIp,
-        $rtspUri.Port,
+        $rtspPort,
         $null,
         $null
     )
@@ -54,7 +56,7 @@ try {
     $rtspProbe.EndConnect($connectResult)
 } catch {
     throw (
-        "K230 RTSP is not reachable at ${resolvedRtspIp}:$($rtspUri.Port). " +
+        "K230 RTSP is not reachable at ${resolvedRtspIp}:${rtspPort}. " +
         "Confirm PASS: RTSP server started, or pass the current RTSP_URL " +
         "with -RtspUrl. Detail: $($_.Exception.Message)"
     )
@@ -75,7 +77,9 @@ $teeOutput = "[f=matroska]$outputName|[f=mpegts:onfail=ignore]udp://127.0.0.1:${
 
 function ConvertTo-ProcessArgument {
     param([string]$Value)
-    return '"' + $Value.Replace('"', '\"') + '"'
+    $escaped = [regex]::Replace($Value, '(\\*)"', '$1$1\"')
+    $escaped = [regex]::Replace($escaped, '(\\+)$', '$1$1')
+    return '"' + $escaped + '"'
 }
 
 function Start-ChildProcess {
@@ -109,22 +113,40 @@ function Start-ChildProcess {
 function Request-ProcessStop {
     param(
         [System.Diagnostics.Process]$Process,
-        [int]$WaitMilliseconds = 5000
+        [int]$WaitMilliseconds = 5000,
+        [switch]$UseWindowClose
     )
 
-    if ($null -eq $Process -or $Process.HasExited) {
+    if ($null -eq $Process) {
+        return
+    }
+    try {
+        if ($Process.HasExited) {
+            return
+        }
+    } catch {
         return
     }
 
-    try {
-        $Process.StandardInput.WriteLine("q")
-        $Process.StandardInput.Flush()
-    } catch {
+    if ($UseWindowClose) {
+        try {
+            [void]$Process.CloseMainWindow()
+        } catch {
+        }
+    } else {
+        try {
+            $Process.StandardInput.WriteLine("q")
+            $Process.StandardInput.Flush()
+        } catch {
+        }
     }
 
-    if (-not $Process.WaitForExit($WaitMilliseconds)) {
-        $Process.Kill()
-        [void]$Process.WaitForExit(3000)
+    try {
+        if (-not $Process.WaitForExit($WaitMilliseconds)) {
+            $Process.Kill()
+            [void]$Process.WaitForExit(3000)
+        }
+    } catch {
     }
 }
 
@@ -191,6 +213,8 @@ try {
         -ArgumentList $ffmpegArguments `
         -WorkingDirectory $outputDirectory `
         -RedirectError $true
+    # Drain stderr asynchronously to prevent pipe-buffer deadlock on long recordings.
+    $ffmpegStderrTask = $ffmpegProcess.StandardError.ReadToEndAsync()
 
     $wallClock = [System.Diagnostics.Stopwatch]::StartNew()
     $endedEarly = $false
@@ -206,7 +230,7 @@ try {
     if ($endedEarly) {
         $elapsed = [Math]::Round($wallClock.Elapsed.TotalSeconds, 1)
         $exitCode = $ffmpegProcess.ExitCode
-        $ffmpegErrorText = $ffmpegProcess.StandardError.ReadToEnd()
+        $ffmpegErrorText = if ($ffmpegStderrTask.Wait(3000)) { $ffmpegStderrTask.Result } else { "" }
         if ($ffmpegErrorText) {
             Write-Host "FFmpeg diagnostic output:"
             Write-Host $ffmpegErrorText.Trim()
@@ -219,7 +243,7 @@ try {
     $wallClock.Stop()
 
     $ffmpegExitCode = $ffmpegProcess.ExitCode
-    $ffmpegErrorText = $ffmpegProcess.StandardError.ReadToEnd()
+    $ffmpegErrorText = if ($ffmpegStderrTask.Wait(3000)) { $ffmpegStderrTask.Result } else { "" }
     if ($ffmpegErrorText) {
         Write-Host "FFmpeg diagnostic output:"
         Write-Host $ffmpegErrorText.Trim()
@@ -229,7 +253,7 @@ try {
         throw "FFmpeg failed with exit code $ffmpegExitCode"
     }
 
-    Request-ProcessStop -Process $ffplayProcess -WaitMilliseconds 5000
+    Request-ProcessStop -Process $ffplayProcess -WaitMilliseconds 2000 -UseWindowClose
 
     if (-not (Test-Path -LiteralPath $outputFile)) {
         throw "Recording file was not created: $outputFile"
@@ -255,10 +279,15 @@ try {
 
     $probeData = ($probeLines -join [Environment]::NewLine) | ConvertFrom-Json
     $videoStream = $probeData.streams | Select-Object -First 1
-    $recordedDuration = [double]::Parse(
-        $probeData.format.duration,
-        [System.Globalization.CultureInfo]::InvariantCulture
-    )
+    $recordedDuration = 0.0
+    if (-not [double]::TryParse(
+        [string]$probeData.format.duration,
+        [System.Globalization.NumberStyles]::Float,
+        [System.Globalization.CultureInfo]::InvariantCulture,
+        [ref]$recordedDuration
+    ) -or $recordedDuration -le 0) {
+        throw "ffprobe reported invalid recording duration: '$($probeData.format.duration)'"
+    }
     $actualFrameCount = [int]$videoStream.nb_read_frames
     $effectiveFps = $actualFrameCount / $recordedDuration
     $minimumDuration = [Math]::Max(1, $DurationSeconds - 5)
@@ -292,7 +321,7 @@ try {
 
 } finally {
     Request-ProcessStop -Process $ffmpegProcess -WaitMilliseconds 3000
-    Request-ProcessStop -Process $ffplayProcess -WaitMilliseconds 3000
+    Request-ProcessStop -Process $ffplayProcess -WaitMilliseconds 1500 -UseWindowClose
 
     if ($null -ne $ffmpegProcess) {
         $ffmpegProcess.Dispose()

@@ -51,6 +51,9 @@ def run_calibration():
     total_frames = 0
     valid_frames = 0
     vis_ms_acc = 0.0
+    rad_sup_acc = 0.0
+    side_edge_acc = 0.0
+    metal_acc = 0.0
     fps = 0.0
 
     print("CALIBRATION_STARTED,CAM:%dx%d@%dfps,EXP_US:%d" % (
@@ -73,6 +76,13 @@ def run_calibration():
                 xs.append(m.raw_image_x)
                 ys.append(m.image_y)
                 rs.append(m.radius)
+                rad_sup_acc += m.radial_ratio
+                side_edge_acc += m.side_edge
+                metal_acc += m.metal
+            elif vision.lost_frames >= cfg.REACQUIRE_AFTER_LOST:
+                xs.clear()
+                ys.clear()
+                rs.clear()
 
             now_ms = cfg.monotonic_ms()
             if now_ms - last_report_ms >= 500:
@@ -80,7 +90,7 @@ def run_calibration():
                 fps = total_frames * 1000.0 / dt_ms
                 det_pct = 100.0 * valid_frames / max(1, total_frames)
                 avg_vis = vis_ms_acc / max(1, total_frames)
-                if xs:
+                if valid_frames > 0 and xs:
                     avg_x = sum(xs) / len(xs)
                     avg_y = sum(ys) / len(ys)
                     avg_r = sum(rs) / len(rs)
@@ -93,14 +103,22 @@ def run_calibration():
                         "CM:%.2f,RAD_SUP:%.2f,SIDE:%.1f,METAL:%.0f"
                         % (fps, avg_vis, det_pct, avg_x, span_x,
                            avg_y, avg_r, cm,
-                           m.radial_ratio, m.side_edge, m.metal)
+                           rad_sup_acc / valid_frames,
+                           side_edge_acc / valid_frames,
+                           metal_acc / valid_frames)
                     )
                 else:
+                    xs.clear()
+                    ys.clear()
+                    rs.clear()
                     print("CAL,FPS:%.1f,VIS:%.2fms,DET:0.0%%,NO_BALL" % (
                         fps, avg_vis))
                 total_frames = 0
                 valid_frames = 0
                 vis_ms_acc = 0.0
+                rad_sup_acc = 0.0
+                side_edge_acc = 0.0
+                metal_acc = 0.0
                 last_report_ms = now_ms
 
             if now_ms - last_disp_ms >= 33:
@@ -123,8 +141,9 @@ def run_calibration():
                                     thickness=2)
                     img.draw_line(dx - 6, dy, dx + 6, dy, color=c_red, thickness=2)
                     img.draw_line(dx, dy - 6, dx, dy + 6, color=c_red, thickness=2)
+                disp_x = m.raw_image_x if m.valid else m.image_x
                 hud = "CAL %.0fFPS %.1fms X:%.1f Y:%.1f R:%.1f" % (
-                    fps, vis_ms, m.raw_image_x, m.image_y, m.radius)
+                    fps, vis_ms, disp_x, m.image_y, m.radius)
                 img.draw_string(8, 8, hud, color=c_white, scale=1.2, thickness=1)
                 disp.show(img)
                 last_disp_ms = now_ms

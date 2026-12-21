@@ -9,7 +9,11 @@ const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, "public");
 
 let activeRecording = null;
-let previewProcess = null;
+let previewState = null;
+let startingLock = false;
+let stoppingPromise = null;
+let folderPickerPromise = null;
+let shuttingDown = false;
 const previewClients = new Set();
 const history = [];
 
@@ -28,6 +32,32 @@ function sendText(res, status, text, contentType = "text/plain; charset=utf-8") 
     "Content-Length": Buffer.byteLength(text),
   });
   res.end(text);
+}
+
+function validateOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  return (
+    origin === `http://${HOST}:${PORT}` ||
+    origin === `http://localhost:${PORT}`
+  );
+}
+
+function validateRtspUrl(raw) {
+  const value = String(raw || "").trim();
+  if (!value || /\s/.test(value)) {
+    throw new Error("RTSP_URL 不能为空且不能包含空格");
+  }
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch (error) {
+    throw new Error("RTSP_URL 格式无效，示例：rtsp://192.168.137.100:8554/test");
+  }
+  if (parsed.protocol !== "rtsp:" || !parsed.hostname) {
+    throw new Error("RTSP_URL 必须以 rtsp:// 开头并包含有效主机地址");
+  }
+  return value;
 }
 
 function readJson(req) {
@@ -65,7 +95,7 @@ function sanitizeName(value) {
 
 function timestampForFile() {
   const now = new Date();
-  const pad = (value) => String(value).padStart(2, "0");
+  const pad = (value, width = 2) => String(value).padStart(width, "0");
   return [
     now.getFullYear(),
     pad(now.getMonth() + 1),
@@ -74,6 +104,8 @@ function timestampForFile() {
     pad(now.getHours()),
     pad(now.getMinutes()),
     pad(now.getSeconds()),
+    "_",
+    pad(now.getMilliseconds(), 3),
   ].join("");
 }
 
@@ -91,20 +123,81 @@ function publicStatus(recording = activeRecording) {
 
 function previewStatus() {
   return {
-    running: Boolean(previewProcess || activeRecording),
-    mode: activeRecording ? "recording" : previewProcess ? "preview" : "idle",
+    running: Boolean(previewState || activeRecording),
+    mode: activeRecording ? "recording" : previewState ? "preview" : "idle",
     clients: previewClients.size,
   };
 }
 
 function broadcastPreview(chunk) {
   for (const res of Array.from(previewClients)) {
+    if (res.destroyed || res.writableEnded) {
+      previewClients.delete(res);
+      continue;
+    }
+    if (res.writableNeedDrain) {
+      continue;
+    }
     try {
       res.write(chunk);
     } catch (error) {
       previewClients.delete(res);
     }
   }
+}
+
+function closePreviewClients() {
+  for (const res of Array.from(previewClients)) {
+    previewClients.delete(res);
+    try {
+      if (!res.destroyed && !res.writableEnded) {
+        res.end();
+      }
+    } catch (error) {
+      // Ignore already-closed client sockets.
+    }
+  }
+}
+
+function isProcessAlive(child) {
+  return Boolean(child && child.exitCode === null && child.signalCode === null);
+}
+
+function gracefulStopChild(child, timeoutMs = 3000) {
+  return new Promise((resolve) => {
+    if (!isProcessAlive(child)) {
+      resolve();
+      return;
+    }
+    let finished = false;
+    let timer = null;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      if (timer) clearTimeout(timer);
+      resolve();
+    };
+    child.once("close", done);
+    child.once("error", done);
+    try {
+      if (child.stdin && !child.stdin.destroyed) {
+        child.stdin.write("q\n");
+        child.stdin.end();
+      }
+    } catch (error) {
+      // Fall through to timeout kill.
+    }
+    timer = setTimeout(() => {
+      if (isProcessAlive(child)) {
+        try {
+          child.kill("SIGKILL");
+        } catch (error) {
+          // Process may have exited concurrently.
+        }
+      }
+      done();
+    }, timeoutMs);
+  });
 }
 
 function getMime(filePath) {
@@ -117,32 +210,50 @@ function getMime(filePath) {
 }
 
 function serveStatic(req, res) {
-  const url = new URL(req.url, `http://${HOST}:${PORT}`);
+  let url;
+  try {
+    url = new URL(req.url, `http://${HOST}:${PORT}`);
+  } catch (error) {
+    sendText(res, 400, "Bad Request");
+    return;
+  }
   const requested = url.pathname === "/" ? "/index.html" : url.pathname;
-  const filePath = path.normalize(path.join(PUBLIC_DIR, requested));
+  const filePath = path.resolve(PUBLIC_DIR, `.${requested}`);
+  const rel = path.relative(PUBLIC_DIR, filePath);
 
-  if (!filePath.startsWith(PUBLIC_DIR)) {
+  if (rel.startsWith("..") || path.isAbsolute(rel)) {
     sendText(res, 403, "Forbidden");
     return;
   }
 
-  fs.readFile(filePath, (error, data) => {
-    if (error) {
+  fs.stat(filePath, (statErr, stats) => {
+    if (statErr || !stats.isFile()) {
       sendText(res, 404, "Not found");
       return;
     }
-    res.writeHead(200, { "Content-Type": getMime(filePath) });
-    res.end(data);
+    fs.readFile(filePath, (error, data) => {
+      if (error) {
+        sendText(res, 404, "Not found");
+        return;
+      }
+      res.writeHead(200, { "Content-Type": getMime(filePath) });
+      res.end(data);
+    });
   });
 }
 
 function chooseFolder() {
+  if (folderPickerPromise) {
+    return folderPickerPromise;
+  }
   const script = [
     "Add-Type -AssemblyName System.Windows.Forms",
+    "$owner = New-Object System.Windows.Forms.Form",
+    "$owner.TopMost = $true",
     "$dialog = New-Object System.Windows.Forms.FolderBrowserDialog",
     "$dialog.Description = '选择录像保存文件夹'",
     "$dialog.ShowNewFolderButton = $true",
-    "if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {",
+    "if ($dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {",
     "  [Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
     "  Write-Output $dialog.SelectedPath",
     "} else {",
@@ -150,7 +261,7 @@ function chooseFolder() {
     "}",
   ].join("; ");
 
-  return new Promise((resolve, reject) => {
+  folderPickerPromise = new Promise((resolve, reject) => {
     const child = spawn("powershell", [
       "-NoProfile",
       "-STA",
@@ -164,10 +275,20 @@ function chooseFolder() {
 
     let stdout = "";
     let stderr = "";
+    const timer = setTimeout(() => {
+      if (isProcessAlive(child)) {
+        try { child.kill("SIGKILL"); } catch (e) {}
+      }
+    }, 5 * 60 * 1000);
+
     child.stdout.on("data", (chunk) => { stdout += chunk.toString("utf8"); });
     child.stderr.on("data", (chunk) => { stderr += chunk.toString("utf8"); });
-    child.on("error", reject);
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
     child.on("close", (code) => {
+      clearTimeout(timer);
       if (code === 2) {
         resolve("");
         return;
@@ -178,7 +299,11 @@ function chooseFolder() {
       }
       resolve(stdout.trim());
     });
+  }).finally(() => {
+    folderPickerPromise = null;
   });
+
+  return folderPickerPromise;
 }
 
 function probeRecording(filePath) {
@@ -192,45 +317,79 @@ function probeRecording(filePath) {
       "-of", "json",
       filePath,
     ];
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      resolve(result);
+    };
+
     const child = spawn("ffprobe", args, { windowsHide: true });
     let stdout = "";
     let stderr = "";
+    const timer = setTimeout(() => {
+      if (isProcessAlive(child)) {
+        try { child.kill("SIGKILL"); } catch (e) {}
+      }
+      finish({ ok: false, error: "ffprobe timed out" });
+    }, 15000);
+
     child.stdout.on("data", (chunk) => { stdout += chunk.toString("utf8"); });
     child.stderr.on("data", (chunk) => { stderr += chunk.toString("utf8"); });
+    child.on("error", (error) => {
+      finish({ ok: false, error: error.message || "ffprobe failed to start" });
+    });
     child.on("close", (code) => {
       if (code !== 0) {
-        resolve({ ok: false, error: stderr.trim() || `ffprobe exited ${code}` });
+        finish({ ok: false, error: stderr.trim() || `ffprobe exited ${code}` });
         return;
       }
       try {
         const data = JSON.parse(stdout);
         const stream = data.streams && data.streams[0] ? data.streams[0] : {};
-        resolve({
+        const frames = Number(stream.nb_read_frames);
+        const duration = Number(data.format && data.format.duration);
+        const size = Number(data.format && data.format.size);
+        finish({
           ok: true,
           codec: stream.codec_name || "",
-          width: stream.width || 0,
-          height: stream.height || 0,
-          frames: Number(stream.nb_read_frames || 0),
-          duration: Number(data.format && data.format.duration || 0),
-          size: Number(data.format && data.format.size || 0),
+          width: Number.isFinite(Number(stream.width)) ? Number(stream.width) : 0,
+          height: Number.isFinite(Number(stream.height)) ? Number(stream.height) : 0,
+          frames: Number.isFinite(frames) ? frames : 0,
+          duration: Number.isFinite(duration) ? duration : 0,
+          size: Number.isFinite(size) ? size : 0,
         });
       } catch (error) {
-        resolve({ ok: false, error: "Could not parse ffprobe output" });
+        finish({ ok: false, error: "Could not parse ffprobe output" });
       }
     });
   });
 }
 
-function startPreview(rtspUrl) {
-  const url = String(rtspUrl || "").trim();
-  if (!url.startsWith("rtsp://")) {
-    throw new Error("RTSP_URL must start with rtsp://");
+async function stopPreview(closeClients = true) {
+  if (!previewState) {
+    return { stopped: false };
   }
+  const state = previewState;
+  previewState = null;
+  await gracefulStopChild(state.process, 3000);
+  if (closeClients && !activeRecording) {
+    closePreviewClients();
+  }
+  return { stopped: true };
+}
+
+async function startPreview(rtspUrl) {
+  const url = validateRtspUrl(rtspUrl);
   if (activeRecording) {
     return previewStatus();
   }
-  if (previewProcess) {
-    return previewStatus();
+  if (previewState) {
+    if (previewState.rtspUrl === url) {
+      return previewStatus();
+    }
+    await stopPreview(false);
   }
 
   const args = [
@@ -255,196 +414,170 @@ function startPreview(rtspUrl) {
     windowsHide: true,
   });
 
-  previewProcess = {
+  const state = {
     process: child,
+    rtspUrl: url,
     stderr: "",
     startedMs: Date.now(),
   };
+  previewState = state;
 
   child.stdout.on("data", broadcastPreview);
   child.stderr.on("data", (chunk) => {
-    previewProcess.stderr += chunk.toString("utf8");
-    if (previewProcess.stderr.length > 8000) {
-      previewProcess.stderr = previewProcess.stderr.slice(-8000);
+    state.stderr += chunk.toString("utf8");
+    if (state.stderr.length > 8000) {
+      state.stderr = state.stderr.slice(-8000);
     }
   });
   child.on("close", () => {
-    if (previewProcess && previewProcess.process === child) {
-      previewProcess = null;
+    if (previewState === state) {
+      previewState = null;
     }
   });
   child.on("error", () => {
-    if (previewProcess && previewProcess.process === child) {
-      previewProcess = null;
+    if (previewState === state) {
+      previewState = null;
     }
   });
 
   return previewStatus();
 }
 
-function stopPreview() {
-  if (!previewProcess) {
-    return { stopped: false };
-  }
-  const child = previewProcess.process;
-  previewProcess = null;
-  try {
-    child.stdin.write("q\n");
-    child.stdin.end();
-  } catch (error) {
-  }
-  setTimeout(() => {
-    if (!child.killed) child.kill("SIGKILL");
-  }, 3000);
-  return { stopped: true };
-}
-
-function startRecording(payload) {
-  if (activeRecording) {
-    throw new Error(`已经在录制 ${activeRecording.questionName}，请先停止当前录制`);
+async function startRecording(payload) {
+  if (startingLock || activeRecording) {
+    const label = activeRecording ? activeRecording.questionName : "上一任务";
+    throw new Error(`已经在录制 ${label}，请先停止当前录制`);
   }
 
-  const rtspUrl = String(payload.rtspUrl || "").trim();
+  const rtspUrl = validateRtspUrl(payload.rtspUrl);
   const outputDir = String(payload.outputDir || "").trim();
   const questionId = sanitizeName(payload.questionId || "Q");
   const questionName = String(payload.questionName || questionId).trim();
 
-  if (!rtspUrl.startsWith("rtsp://")) {
-    throw new Error("RTSP_URL 必须以 rtsp:// 开头");
-  }
   if (!outputDir || !fs.existsSync(outputDir) || !fs.statSync(outputDir).isDirectory()) {
     throw new Error("保存文件夹不存在，请重新选择");
   }
 
-  const fileName = `${questionId}_${timestampForFile()}.mkv`;
-  const filePath = path.join(outputDir, fileName);
-  stopPreview();
+  startingLock = true;
+  try {
+    // Wait for preview ffmpeg to exit before opening a second RTSP client to K230.
+    await stopPreview(false);
 
-  const args = [
-    "-hide_banner",
-    "-loglevel", "warning",
-    "-nostats",
-    "-rtsp_transport", "udp",
-    "-timeout", "15000000",
-    "-buffer_size", "1048576",
-    "-analyzeduration", "10000000",
-    "-probesize", "10000000",
-    "-i", rtspUrl,
-    "-map", "0:v:0",
-    "-c:v", "copy",
-    "-an",
-    "-f", "matroska",
-    filePath,
-    "-map", "0:v:0",
-    "-an",
-    "-vf", "fps=12,scale=960:-1",
-    "-q:v", "7",
-    "-f", "mpjpeg",
-    "-boundary_tag", "frame",
-    "pipe:1",
-  ];
+    const fileName = `${questionId}_${timestampForFile()}.mkv`;
+    const filePath = path.join(outputDir, fileName);
 
-  const child = spawn("ffmpeg", args, {
-    cwd: outputDir,
-    stdio: ["pipe", "pipe", "pipe"],
-    windowsHide: true,
-  });
+    const args = [
+      "-hide_banner",
+      "-loglevel", "warning",
+      "-nostats",
+      "-n",
+      "-rtsp_transport", "udp",
+      "-timeout", "15000000",
+      "-buffer_size", "1048576",
+      "-analyzeduration", "10000000",
+      "-probesize", "10000000",
+      "-i", rtspUrl,
+      "-map", "0:v:0",
+      "-c:v", "copy",
+      "-an",
+      "-f", "matroska",
+      filePath,
+      "-map", "0:v:0",
+      "-an",
+      "-vf", "fps=12,scale=960:-1",
+      "-q:v", "7",
+      "-f", "mpjpeg",
+      "-boundary_tag", "frame",
+      "pipe:1",
+    ];
 
-  const recording = {
-    id: `${questionId}_${Date.now()}`,
-    questionId,
-    questionName,
-    filePath,
-    startedAt: new Date().toLocaleString(),
-    startedMs: Date.now(),
-    process: child,
-    stderr: "",
-  };
-  activeRecording = recording;
+    const child = spawn("ffmpeg", args, {
+      cwd: outputDir,
+      stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: true,
+    });
 
-  child.stdout.on("data", broadcastPreview);
-  child.stderr.on("data", (chunk) => {
-    recording.stderr += chunk.toString("utf8");
-    if (recording.stderr.length > 8000) {
-      recording.stderr = recording.stderr.slice(-8000);
-    }
-  });
-
-  child.on("close", async (code) => {
-    if (activeRecording && activeRecording.id === recording.id) {
-      activeRecording = null;
-    }
-    const probe = fs.existsSync(filePath) ? await probeRecording(filePath) : { ok: false, error: "输出文件不存在" };
-    history.unshift({
-      id: recording.id,
+    const recording = {
+      id: `${questionId}_${Date.now()}`,
       questionId,
       questionName,
       filePath,
-      startedAt: recording.startedAt,
-      stoppedAt: new Date().toLocaleString(),
-      exitCode: code,
-      probe,
-      warning: code === 0 ? "" : recording.stderr.trim(),
-    });
-    if (history.length > 20) history.pop();
-  });
+      startedAt: new Date().toLocaleString(),
+      startedMs: Date.now(),
+      process: child,
+      stderr: "",
+      finalized: false,
+    };
+    activeRecording = recording;
 
-  child.on("error", (error) => {
-    if (activeRecording && activeRecording.id === recording.id) {
-      activeRecording = null;
-    }
-    history.unshift({
-      id: recording.id,
-      questionId,
-      questionName,
-      filePath,
-      startedAt: recording.startedAt,
-      stoppedAt: new Date().toLocaleString(),
-      exitCode: -1,
-      probe: { ok: false, error: error.message },
-      warning: error.message,
-    });
-  });
+    const finalizeHistory = async (code, errorMessage = "") => {
+      if (recording.finalized) return;
+      recording.finalized = true;
+      if (activeRecording && activeRecording.id === recording.id) {
+        activeRecording = null;
+      }
+      if (!previewState) {
+        closePreviewClients();
+      }
+      const probe = errorMessage
+        ? { ok: false, error: errorMessage }
+        : fs.existsSync(filePath)
+          ? await probeRecording(filePath)
+          : { ok: false, error: "输出文件不存在" };
+      history.unshift({
+        id: recording.id,
+        questionId,
+        questionName,
+        filePath,
+        startedAt: recording.startedAt,
+        stoppedAt: new Date().toLocaleString(),
+        exitCode: code,
+        probe,
+        warning: errorMessage || (code === 0 ? "" : recording.stderr.trim()),
+      });
+      if (history.length > 20) history.pop();
+    };
 
-  return publicStatus(recording);
+    child.stdout.on("data", broadcastPreview);
+    child.stderr.on("data", (chunk) => {
+      recording.stderr += chunk.toString("utf8");
+      if (recording.stderr.length > 8000) {
+        recording.stderr = recording.stderr.slice(-8000);
+      }
+    });
+    child.on("close", (code) => { finalizeHistory(code); });
+    child.on("error", (error) => { finalizeHistory(-1, error.message); });
+
+    return publicStatus(recording);
+  } finally {
+    startingLock = false;
+  }
 }
 
 function stopActiveRecording() {
-  return new Promise((resolve, reject) => {
-    if (!activeRecording) {
-      resolve({ stopped: false, message: "当前没有录制任务" });
-      return;
-    }
+  if (stoppingPromise) {
+    return stoppingPromise;
+  }
+  if (!activeRecording) {
+    return Promise.resolve({ stopped: false, message: "当前没有录制任务" });
+  }
 
-    const recording = activeRecording;
-    const child = recording.process;
-    let done = false;
-
-    const finish = () => {
-      if (done) return;
-      done = true;
-      resolve({ stopped: true, filePath: recording.filePath });
-    };
-
-    child.once("close", finish);
-    try {
-      child.stdin.write("q\n");
-      child.stdin.end();
-    } catch (error) {
-      // Fall through to timeout-based kill.
-    }
-
-    setTimeout(() => {
-      if (!child.killed && activeRecording && activeRecording.id === recording.id) {
-        child.kill("SIGKILL");
-      }
-      finish();
-    }, 15000);
-  });
+  const recording = activeRecording;
+  stoppingPromise = gracefulStopChild(recording.process, 15000)
+    .then(() => ({ stopped: true, filePath: recording.filePath }))
+    .finally(() => {
+      stoppingPromise = null;
+    });
+  return stoppingPromise;
 }
 
 async function handleApi(req, res) {
   try {
+    if (req.method === "POST" && !validateOrigin(req)) {
+      sendJson(res, 403, { error: "Cross-origin POST rejected" });
+      return;
+    }
+
     if (req.method === "GET" && req.url === "/api/status") {
       sendJson(res, 200, { active: publicStatus(), preview: previewStatus(), history });
       return;
@@ -452,13 +585,13 @@ async function handleApi(req, res) {
 
     if (req.method === "POST" && req.url === "/api/preview/start") {
       const payload = await readJson(req);
-      const preview = startPreview(payload.rtspUrl);
+      const preview = await startPreview(payload.rtspUrl);
       sendJson(res, 200, { preview });
       return;
     }
 
     if (req.method === "POST" && req.url === "/api/preview/stop") {
-      const result = stopPreview();
+      const result = await stopPreview(true);
       sendJson(res, 200, result);
       return;
     }
@@ -471,7 +604,7 @@ async function handleApi(req, res) {
 
     if (req.method === "POST" && req.url === "/api/start") {
       const payload = await readJson(req);
-      const recording = startRecording(payload);
+      const recording = await startRecording(payload);
       sendJson(res, 200, { recording });
       return;
     }
@@ -501,13 +634,36 @@ const server = http.createServer((req, res) => {
       "Connection": "close",
     });
     previewClients.add(res);
-    req.on("close", () => {
-      previewClients.delete(res);
-    });
+    const cleanup = () => { previewClients.delete(res); };
+    req.on("close", cleanup);
+    res.on("close", cleanup);
+    res.on("error", cleanup);
     return;
   }
   serveStatic(req, res);
 });
+
+server.on("error", (error) => {
+  console.error(`Server error on http://${HOST}:${PORT}: ${error.message}`);
+  process.exit(1);
+});
+
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`\nReceived ${signal}, stopping active ffmpeg processes...`);
+  try {
+    await Promise.all([stopPreview(true), stopActiveRecording()]);
+  } catch (error) {
+    // Best-effort cleanup during exit.
+  }
+  closePreviewClients();
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 2000).unref();
+}
+
+process.on("SIGINT", () => { shutdown("SIGINT"); });
+process.on("SIGTERM", () => { shutdown("SIGTERM"); });
 
 server.listen(PORT, HOST, () => {
   console.log(`H26 web recorder: http://${HOST}:${PORT}`);

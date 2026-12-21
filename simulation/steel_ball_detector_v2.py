@@ -204,22 +204,30 @@ class SteelBallDetector:
             circularity = 4.0 * math.pi * area / max(perimeter * perimeter, 1.0)
             (cx, cy), radius = cv2.minEnclosingCircle(contour)
 
-            yy, xx = np.ogrid[:height, :width]
-            distance = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2)
-            inner = distance <= max(2.0, 0.80 * radius)
-            annulus = (distance >= 1.30 * radius) & (distance <= 2.30 * radius)
+            r_outer = 2.30 * radius
+            x0 = max(0, int(math.floor(cx - r_outer)))
+            x1 = min(width, int(math.ceil(cx + r_outer)) + 1)
+            y0 = max(0, int(math.floor(cy - r_outer)))
+            y1 = min(height, int(math.ceil(cy + r_outer)) + 1)
+            yy, xx = np.ogrid[y0:y1, x0:x1]
+            dist_sq = (xx - cx) ** 2 + (yy - cy) ** 2
+            r_in = max(2.0, 0.80 * radius)
+            inner = dist_sq <= (r_in * r_in)
+            annulus = (dist_sq >= (1.30 * radius) ** 2) & (dist_sq <= r_outer * r_outer)
             if not np.any(inner) or np.count_nonzero(annulus) < 20:
                 continue
 
+            hsv_patch = hsv[y0:y1, x0:x1]
+            gray_patch = gray[y0:y1, x0:x1]
             white_fraction = float(
                 np.mean(
-                    (hsv[:, :, 1][annulus] < 80)
-                    & (hsv[:, :, 2][annulus] > 145)
+                    (hsv_patch[:, :, 1][annulus] < 80)
+                    & (hsv_patch[:, :, 2][annulus] > 145)
                 )
             )
-            dark_fraction = float(np.mean(gray[inner] < 185))
+            dark_fraction = float(np.mean(gray_patch[inner] < 185))
             contrast = float(
-                np.mean(gray[annulus]) - np.mean(gray[inner])
+                np.mean(gray_patch[annulus]) - np.mean(gray_patch[inner])
             )
             if white_fraction < 0.42 or dark_fraction < 0.22:
                 continue
@@ -255,15 +263,17 @@ class SteelBallDetector:
         expected_radius = 0.016 * width
         gray = cv2.cvtColor(pipe_bgr, cv2.COLOR_BGR2GRAY)
         gray = cv2.GaussianBlur(gray, (7, 7), 1.5)
+        min_r = max(4, round(0.55 * expected_radius))
+        max_r = max(min_r + 2, round(1.55 * expected_radius))
         circles = cv2.HoughCircles(
             gray,
             cv2.HOUGH_GRADIENT,
             dp=1.2,
-            minDist=max(30, height // 2),
+            minDist=max(12, height // 2),
             param1=100,
             param2=24,
-            minRadius=max(12, round(0.55 * expected_radius)),
-            maxRadius=max(18, round(1.55 * expected_radius)),
+            minRadius=min_r,
+            maxRadius=max_r,
         )
         if circles is None:
             return None
@@ -397,7 +407,8 @@ class SteelBallDetector:
             0.0, min(1.0, (detection.center[0] - pipe_x) / max(pipe_w - 1, 1))
         )
         x_cm = (x_norm - 0.5) * self.pipe_length_cm
-        smooth_cm = (float(self.smooth_x_norm) - 0.5) * self.pipe_length_cm
+        smooth_norm = x_norm if self.smooth_x_norm is None else self.smooth_x_norm
+        smooth_cm = (float(smooth_norm) - 0.5) * self.pipe_length_cm
         return x_norm, x_cm, smooth_cm
 
 
@@ -411,6 +422,8 @@ def independent_hough(
     expected_radius = 0.016 * w
     crop = frame[y : y + h, x : x + w]
     gray = cv2.GaussianBlur(cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY), (7, 7), 1.5)
+    min_r = max(4, round(0.55 * expected_radius))
+    max_r = max(min_r + 2, round(1.55 * expected_radius))
     circles = cv2.HoughCircles(
         gray,
         cv2.HOUGH_GRADIENT,
@@ -418,8 +431,8 @@ def independent_hough(
         minDist=max(12, round(2.2 * expected_radius)),
         param1=100,
         param2=16 if expected_radius < 15 else 25,
-        minRadius=max(12, round(0.55 * expected_radius)),
-        maxRadius=max(18, round(1.55 * expected_radius)),
+        minRadius=min_r,
+        maxRadius=max_r,
     )
     if circles is None:
         return None
@@ -518,6 +531,9 @@ def main() -> int:
 
     frame_width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
     frame_height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    if frame_width <= 0 or frame_height <= 0:
+        capture.release()
+        raise SystemExit(f"无法读取视频分辨率：{args.video}")
     fps = capture.get(cv2.CAP_PROP_FPS)
     if not math.isfinite(fps) or fps <= 0:
         fps = 30.0
@@ -556,6 +572,9 @@ def main() -> int:
             args.output_video, fourcc, fps, (frame_width, frame_height)
         )
         if not video_writer.isOpened():
+            capture.release()
+            if csv_file is not None:
+                csv_file.close()
             raise SystemExit(f"无法创建输出视频：{args.output_video}")
 
     total = 0
@@ -610,7 +629,9 @@ def main() -> int:
 
             if csv_writer is not None:
                 if detection is None:
-                    csv_writer.writerow([total, f"{total / fps:.6f}", 0])
+                    csv_writer.writerow(
+                        [total, f"{total / fps:.6f}", 0, "", "", "", "", "", "", "", ""]
+                    )
                 else:
                     csv_writer.writerow(
                         [

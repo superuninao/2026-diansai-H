@@ -51,13 +51,11 @@ POLL_PERIOD_MS = 80
 MOVE_TIMEOUT_MS = 3500
 RETURN_HOLD_MS = 600
 
-# Official Emm position mode: 3200 pulses/rev at the required 16 microsteps.
-# Ninety-six pulses are 10.8 motor degrees. Mode 2 is relative to current
-# position. The 48-pulse test already verified that the linkage follows and
-# returns correctly; this larger single cycle is for ruler measurement.
+# Target jog angle in degrees; pulses are derived dynamically from driver microstep (16 or 32).
 TEST_SPEED_RPM = 1
 TEST_ACCELERATION = 10
-TEST_PULSES = 96
+TEST_JOG_DEG = 10.8
+SUPPORTED_MICROSTEPS = (16, 32)
 RELATIVE_TO_CURRENT_MODE = 0x02
 NO_SYNC = 0x00
 
@@ -77,6 +75,7 @@ BUTTON_LONG_PRESS_MS = 1200
 uart = None
 key = None
 completed = False
+motion_armed = False
 abort_sent = False
 
 
@@ -151,6 +150,7 @@ def receive_frame(expected_code, expected_length, timeout_ms):
                     received[offset] == MOTOR_ADDRESS
                     and received[offset + 1] == expected_code
                     and len(received) - offset >= expected_length
+                    and received[offset + expected_length - 1] == FIXED_CHECKSUM
                 ):
                     frame = bytes(received[offset:offset + expected_length])
                     return frame, bytes(received)
@@ -408,7 +408,7 @@ class DebouncedButton:
         self.raw = pin.value()
         self.stable = self.raw
         self.raw_changed_ms = time.ticks_ms()
-        self.pressed_ms = 0
+        self.pressed_ms = None
 
     def update(self, now_ms):
         raw = self.pin.value()
@@ -424,7 +424,10 @@ class DebouncedButton:
             if raw == 0:
                 self.pressed_ms = now_ms
                 return "down"
+            if self.pressed_ms is None:
+                return None
             duration_ms = time.ticks_diff(now_ms, self.pressed_ms)
+            self.pressed_ms = None
             if duration_ms >= BUTTON_LONG_PRESS_MS:
                 return "long"
             return "short"
@@ -454,10 +457,10 @@ try:
 
     print("S05C_START,ARMED_MOTION:1,AUTO_MOTION:0,ZERO_COMMANDS:0")
     print(
-        "S05C_PLAN,DIR0_PULSES:%d,SPEED_RPM:%d,ACC:%d,MODE:%d,"
+        "S05C_PLAN,TARGET_DEG:%.2f,SPEED_RPM:%d,ACC:%d,MODE:%d,"
         "AUTO_RETURN:1"
         % (
-            TEST_PULSES,
+            TEST_JOG_DEG,
             TEST_SPEED_RPM,
             TEST_ACCELERATION,
             RELATIVE_TO_CURRENT_MODE,
@@ -506,7 +509,7 @@ try:
         firmware_raw >= 200
         and hardware_series == 2
         and hardware_type == 3
-        and microstep == 16
+        and microstep in SUPPORTED_MICROSTEPS
         and initial["bus_mv"] >= 9000
         and initial["rpm"] == 0
         and abs(initial["error_deg"]) <= MAX_POSITION_ERROR_DEG
@@ -531,7 +534,9 @@ try:
             armed = True
         time.sleep_ms(5)
 
-    print("S05C_ARMED,BEGIN")
+    test_pulses = int(round(TEST_JOG_DEG * (200.0 * microstep / 360.0)))
+    print("S05C_ARMED,BEGIN,MICROSTEP:%d,PULSES:%d" % (microstep, test_pulses))
+    motion_armed = True
     if not enable_motor():
         raise RuntimeError("enable_failed")
     time.sleep_ms(80)
@@ -548,7 +553,7 @@ try:
         raise RuntimeError("armed_state_not_safe")
     print("S05C_BASELINE,POS_DEG:%+.4f" % baseline_deg)
 
-    if not position_command(0x00, TEST_PULSES, "OUT_DIR0"):
+    if not position_command(0x00, test_pulses, "OUT_DIR0"):
         raise RuntimeError("outward_command_failed")
     outward = wait_for_motion("OUT_DIR0", baseline_deg, False)
     if outward is None:
@@ -565,7 +570,7 @@ try:
             raise RuntimeError("user_abort")
         time.sleep_ms(10)
 
-    if not position_command(0x01, TEST_PULSES, "RETURN_DIR1"):
+    if not position_command(0x01, test_pulses, "RETURN_DIR1"):
         raise RuntimeError("return_command_failed")
     returned = wait_for_motion("RETURN_DIR1", baseline_deg, True)
     if returned is None:
@@ -585,7 +590,7 @@ except KeyboardInterrupt:
 except BaseException as error:
     print("S05C_ERROR,%s" % error)
 finally:
-    if not completed:
+    if motion_armed and not completed:
         raw_stop_disable("cleanup_after_failure")
     uart = None
     key = None

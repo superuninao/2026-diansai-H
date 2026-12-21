@@ -4,8 +4,8 @@
 
 static volatile int32_t g_left_count;
 static volatile int32_t g_right_count;
-static uint8_t g_left_previous;
-static uint8_t g_right_previous;
+static volatile uint8_t g_left_previous;
+static volatile uint8_t g_right_previous;
 
 static uint8_t encoder_left_state(void)
 {
@@ -36,25 +36,30 @@ void encoder_init(void)
 {
     g_left_previous = encoder_left_state();
     g_right_previous = encoder_right_state();
+    DL_GPIO_clearInterruptStatus(GPIO_ENCODER_PORT,
+        GPIO_ENCODER_E1A_PIN | GPIO_ENCODER_E1B_PIN |
+            GPIO_ENCODER_E2A_PIN | GPIO_ENCODER_E2B_PIN);
     NVIC_EnableIRQ(GPIO_ENCODER_INT_IRQN);
 }
 
 void encoder_reset(void)
 {
+    uint32_t primask = __get_PRIMASK();
     __disable_irq();
     g_left_count = 0;
     g_right_count = 0;
     g_left_previous = encoder_left_state();
     g_right_previous = encoder_right_state();
-    __enable_irq();
+    __set_PRIMASK(primask);
 }
 
 void encoder_get_counts(int32_t *left_count, int32_t *right_count)
 {
+    uint32_t primask = __get_PRIMASK();
     __disable_irq();
     *left_count = g_left_count;
     *right_count = g_right_count;
-    __enable_irq();
+    __set_PRIMASK(primask);
 }
 
 int32_t encoder_average_abs_count(void)
@@ -73,6 +78,11 @@ void GROUP1_IRQHandler(void)
         GPIO_ENCODER_E1A_PIN | GPIO_ENCODER_E1B_PIN |
             GPIO_ENCODER_E2A_PIN | GPIO_ENCODER_E2B_PIN);
 
+    /* Clear only latched flags before reading pins so concurrent edges are not lost. */
+    if (status != 0U) {
+        DL_GPIO_clearInterruptStatus(GPIO_ENCODER_PORT, status);
+    }
+
     if ((status & (GPIO_ENCODER_E1A_PIN | GPIO_ENCODER_E1B_PIN)) != 0U) {
         uint8_t state = encoder_left_state();
         g_left_count -= encoder_delta(g_left_previous, state);
@@ -83,8 +93,4 @@ void GROUP1_IRQHandler(void)
         g_right_count += encoder_delta(g_right_previous, state);
         g_right_previous = state;
     }
-
-    DL_GPIO_clearInterruptStatus(GPIO_ENCODER_PORT,
-        GPIO_ENCODER_E1A_PIN | GPIO_ENCODER_E1B_PIN |
-            GPIO_ENCODER_E2A_PIN | GPIO_ENCODER_E2B_PIN);
 }

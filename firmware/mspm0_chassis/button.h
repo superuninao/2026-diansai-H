@@ -18,6 +18,7 @@ typedef enum {
 typedef struct {
     bool stable_pressed;
     bool previous_raw;
+    bool long_fired;
     uint16_t debounce_ms;
     uint16_t pressed_ms;
 } ButtonState;
