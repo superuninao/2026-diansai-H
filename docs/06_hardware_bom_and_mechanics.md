@@ -9,7 +9,7 @@
 ## 1. 整车 3D 参数化装配与离线控制仿真预览
 
 - **1:1 工程 3D CAD（`.STEP`）**：见 [`cad/26h_vehicle_assembly.step`](../cad/26h_vehicle_assembly.step) 与 [`cad/README.md`](../cad/README.md)（63 个命名实体，OpenCASCADE 校验 **0 干涉、0 悬空**，外形 `320.0 × 240.0 × 284.5 mm`）。
-- **交互式 3D 机构运动学与 `26h.py` 闭环仿真台**：本地浏览器直接打开 [`simulation/interactive_3d_sim.html`](../simulation/interactive_3d_sim.html)（零外部依赖，可拖拽旋转观察四连杆实时联动、切换 K230 5 FPS 与 MaixCAM2 60 FPS 对比、自动运行要求 3 `O→+5→-5 cm`）。
+- **交互式 3D 机构运动学与 `26h.py` / `Maix v2` 闭环仿真台**：本地浏览器直接打开 [`simulation/interactive_3d_sim.html`](../simulation/interactive_3d_sim.html)（零外部依赖，可拖拽旋转观察四连杆实时联动、切换 K230 5Hz / MaixCAM2 v2 30Hz 弯管前馈 / MaixCAM2 v1 60Hz 对比、自动运行要求 3 `O→+5→-5 cm`）。
 
 ![2026 电赛 H 题整车 3D CAD 四视图](../cad/26h_vehicle_assembly_views.png)
 
@@ -30,7 +30,7 @@
 | **球杆传动与管道** | **曲柄摇杆传动件 + 白色 3D 打印管端套筒 + 25 cm 4 分 PPR 剖开管 + 不锈钢合页立柱 + Ø10 mm 钢球** | 详见第 3 节精确尺寸表；PPR 管内壁做**绿色高对比度涂层**并沿外沿贴 `-12..0..+12 cm` 厘米刻度尺，大幅提升视觉霍夫圆识别稳定性 | ~¥30~80 | 1 套 |
 | **供电系统** | **12V 动力锂电池 + 独立 5V 电源/充电宝 + 独立 DC-DC 降压** | 12V 供轮趣底盘电机与 X42S 步进电机；双 K230 经独立 5V 电源供电，MSPM0/外设走独立稳压支路，**三方可靠星形共地** | ~¥50~100 | 1 套 |
 | **调试必备工具** | **USB-TTL（3.3V 电平）模块** | 用于脱离 MSPM0 单独给 K230 `UART2` 发 8 字节十六进制帧调通第 3 问（见 [`README.md`](../README.md) 第 4.2 节） | ~¥10 | 1 个 |
-| **可选 60 FPS 升级** | **Sipeed MaixCAM2**（替代主控视觉 K230） | 突破 K230 ~205 ms/帧 延迟瓶颈至 60 Hz 闭环，配套代码见 [`upgrade_maixcam2/`](../upgrade_maixcam2/) | ~¥350~450 | 可选 |
+| **可选视觉升级** | **Sipeed MaixCAM2**（替代主控视觉 K230） | 突破 K230 ~205 ms/帧 延迟瓶颈：提供 **v2（30 FPS LAB + 4 帧 OLS + 弯管前馈，实机 Q3 连续 3/3 PASS）** 与 **v1（60 FPS OpenCV）** 两套方案，配套代码见 [`upgrade_maixcam2/`](../upgrade_maixcam2/) | ~¥350~450 | 可选 |
 
 ---
 

@@ -84,9 +84,9 @@
     <path d="M 450 116 Q 450 106 460 106 L 716 106 Q 726 106 726 116 L 726 142 L 450 142 Z" fill="#0D9488"/>
     <text x="588" y="129" text-anchor="middle" class="font card-title">视觉与摆杆控制从机</text>
     <text x="466" y="166" class="font card-body-bold">• CanMV K230（省一正式版 26h.py）</text>
-    <text x="466" y="188" class="font card-body">• MaixCAM2（60 FPS 升级移植版）</text>
-    <text x="466" y="210" class="font card-body">• ROI 霍夫圆 + 金属高光评分测距</text>
-    <text x="466" y="232" class="font card-body">• α-β 观测 + 位置/速度级联闭环</text>
+    <text x="466" y="188" class="font card-body">• MaixCAM2 v2（30 FPS 实机 3/3 PASS）</text>
+    <text x="466" y="210" class="font card-body">• 霍夫圆 / LAB 色块 + 金属高光测距</text>
+    <text x="466" y="232" class="font card-body">• 级联 PID + 4 帧 OLS + 弯管前馈</text>
     <rect x="460" y="244" width="256" height="20" rx="5" fill="#F0FDFA"/>
     <text x="588" y="257.5" text-anchor="middle" class="mono edge-sub" style="font-size: 9.8px; fill: #0F766E;">firmware/k230_vision/ · upgrade_maixcam2/</text>
   </g>
@@ -110,8 +110,8 @@
     <text x="878" y="188" class="font card-body">• 内部位置闭环精确控倾角 θ</text>
     <text x="878" y="210" class="font card-body">• 驱动 25 cm PPR 凹槽摆杆</text>
     <text x="878" y="232" class="font card-body">• 1 cm 钢球定点误差 ≤ 1 cm</text>
-    <rect x="878" y="244" width="218" height="20" rx="5" fill="#FFFBEB"/>
-    <text x="987" y="258" text-anchor="middle" class="font edge-sub" fill="#B45309">Q3 实测：4.674 s · 误差 0.27 cm</text>
+    <rect x="872" y="244" width="230" height="20" rx="5" fill="#FFFBEB"/>
+    <text x="987" y="258" text-anchor="middle" class="font edge-sub" style="font-size: 10px; fill: #B45309;">Q3：K230 4.67s · Maix v2 3.35s 3/3</text>
   </g>
 
   <!-- Zone 2: Independent Wireless Video & Off-Track Recorder (Bottom Row) -->

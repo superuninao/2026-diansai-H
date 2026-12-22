@@ -1,0 +1,57 @@
+name: "复刻排障 / 调参求助（按 5 关模板填报）"
+description: "复刻 2026 电赛 H 题（K230 或 MaixCAM2）遇到识别、电机极性、调参或联调问题？按此模板提供实测数据可最快定位"
+title: "[复刻求助] "
+labels: ["help wanted"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提问前建议先对照 [`README.md`](https://github.com/superuninao/2026-diansai-H/blob/main/README.md) 第 5 节的 **五关排障清单** 或 [`AGENTS.md`](https://github.com/superuninao/2026-diansai-H/blob/main/AGENTS.md) 自查（先几何/极性，再调 PID，每次只改 1 个变量）。
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 视觉主控与软件版本
+      options:
+        - "01Studio CanMV K230 (firmware/k230_vision/26h.py)"
+        - "Sipeed MaixCAM2 v2 (upgrade_maixcam2/main_maixcam2_v2.py)"
+        - "Sipeed MaixCAM2 v1 (upgrade_maixcam2/main_maixcam2.py)"
+        - "其他主控 / 自研移植（请在下方说明）"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: gate
+    attributes:
+      label: 当前卡在第几关？
+      options:
+        - "第 1 关：机械 / 供电共地 / PPR 弯管或卡球"
+        - "第 2 关：视觉识别 / ROI / 三点标定"
+        - "第 3 关：张大头 X42S / Emm_V5 串口通信与方向极性"
+        - "第 4 关：脱离底盘单测第 3 问（O -> +5 -> -5 cm）"
+        - "第 5 关：MSPM0 与视觉板整车联调（Q2~Q6）"
+    validations:
+      required: true
+
+  - type: textarea
+    id: hardware
+    attributes:
+      label: 实际硬件配置与标定读数
+      description: 写清你的底盘/主控、驱动器细分（如 6400 脉冲/圈 或实测 pulses/deg）、-5/0/+5 cm 实测像素与供电共地方式。
+      placeholder: |
+        - 底盘主控：MSPM0G3507 / STM32...
+        - 步进细分与参数：地址 0x01，6400 脉冲/圈（或实测 88 pulses/deg），RPM=...，ACC=...
+        - 三点标定像素：-5cm=...px / 0cm=...px / +5cm=...px，EXPECTED_Y=...
+        - 是否已确认独立 5V 供电 + 三方共地：是/否
+        - （若为 MaixCAM2 接 UART4）是否已关闭 Settings -> Communication Protocol -> Disable：是/否
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 实机现象与串口日志（TASK3_TUNE / V2_TUNE / 报错信息）
+      description: 请粘贴完整的串口日志片段（可先隐藏个人路径或 Wi-Fi 凭据）。
+      render: text
+    validations:
+      required: true

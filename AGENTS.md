@@ -24,7 +24,7 @@
 |---|---|
 | 了解赛题规则、尺寸与评分标准 | `docs/01_problem_spec.pdf`、`README.md` |
 | 采购硬件、看底盘/电机/四连杆尺寸、3D CAD 与二次复刻实测 | `docs/06_hardware_bom_and_mechanics.md`、`cad/README.md`、`cad/build_26h_vehicle_cad.py` |
-| 运行交互式 3D 机构运动学与滚球闭环仿真 | `simulation/interactive_3d_sim.html`（零依赖离线版，支持 K230 5 FPS / MaixCAM2 60 FPS 对比） |
+| 运行交互式 3D 机构运动学与滚球闭环仿真 | `simulation/interactive_3d_sim.html`（零依赖离线版，支持 K230 5Hz / MaixCAM2 v2 30Hz 弯管前馈 / MaixCAM2 v1 60Hz 对比） |
 | 查双板 8 字节串口协议、状态码 `0~10`、任务 6 握手 | `docs/02_protocol_mspm0_k230.md`、`firmware/mspm0_chassis/k230_link.c`、`firmware/k230_vision/26h.py` |
 | 复刻 K230 视觉识别、三点标定、排障与第 3 问调参 | `docs/03_k230_handoff_and_tuning.md`、`firmware/k230_vision/26h.py`、`firmware/k230_vision/calibration/` |
 | 理解为什么用三级控制（位置→速度→闭环步进） | `docs/04_control_theory.md` |

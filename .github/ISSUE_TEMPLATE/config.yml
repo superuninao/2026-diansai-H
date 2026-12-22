@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "在线 3D 机构与滚球闭环仿真台"
+    url: https://superuninao.github.io/2026-diansai-H/
+    about: "免下载浏览器直开，体验要求 1~6 全场景与 K230 / MaixCAM2 v2 弯管前馈对比"
+  - name: "复刻排障与 AI Agent 协作手册 (AGENTS.md)"
+    url: https://github.com/superuninao/2026-diansai-H/blob/main/AGENTS.md
+    about: "5 关排障 SOP、Emm_V5 反直觉陷阱与硬件铁律速查"
