@@ -3,8 +3,7 @@
 
 > **背景**：本系统是 2026 年 7 月参赛时的旧机，现已拆解，需要重新装车。机械状态和当时不会一样，**所有控制参数必须重新调**。
 > **本文定位**：接线不变、代码架构不变、调参方法不变——这些是确定性的，照做即可。代码里的参数值是 **2026-07 旧机基线**，只作为调参起点，不是要凑出的"标准答案"。
-> 配套代码：[`firmware/k230_vision/26h.py`](../firmware/k230_vision/26h.py)（`PROGRAM_ITERATION = 2`，赛题 2~6 统一主程序），本文所有行号均精确对应本仓库内该文件。
-> 标注【待补充】的地方需要学长补照片/实测数据。
+> 配套代码：[`firmware/k230_vision/26h.py`](../firmware/k230_vision/26h.py)（`PROGRAM_ITERATION = 2`，赛题 2~6 统一主程序），本文所有行号均精确对应本仓库内该文件；完整 BOM、四连杆尺寸与供电图详见 [`06_hardware_bom_and_mechanics.md`](06_hardware_bom_and_mechanics.md) 与 [`assets/wiring_pinout.svg`](assets/wiring_pinout.svg)。
 
 ---
 
@@ -36,8 +35,8 @@
 
 | 步骤 | 做什么 | 验收标准 | 详见 |
 |---|---|---|---|
-| ① 机械装配 | 装车、管道调平、紧固所有连接 | 手动翻管道全程无卡滞，确认限位位置 | 【待补充：机构图】 |
-| ② 接线恢复 | 按第 2 章原样恢复，检查共地、端子紧固、线缆不被机构干涉 | 上电无异常，IDE 能连 K230 | 第 2 章 |
+| ① 机械装配 | 装车、管道调平、紧固所有连接 | 手动翻管道全程无卡滞，确认限位位置 | [`06_hardware_bom_and_mechanics.md`](06_hardware_bom_and_mechanics.md) 第 3 节 / [`四视图`](../cad/26h_vehicle_assembly_views.png) |
+| ② 接线恢复 | 按第 2 章原样恢复，检查共地、端子紧固、线缆不被机构干涉 | 上电无异常，IDE 能连 K230 | 第 2 章 / [`wiring_pinout.svg`](assets/wiring_pinout.svg) |
 | ③ 固定相机 | 相机装稳，画面里管道呈水平线 | 球心落在 y≈240 附近 | 2.4 / 3.3 |
 | ④ 视觉几何参数 | 按新画面改 EXPECTED_Y、ROI、半径范围 | IDE 里黄圈稳定套住球 | 3.3 |
 | ⑤ 识别验收 | 滚球全程、拿走球、变化光照 | 跟手、不跳管壁、不乱报 | 3.4 |
@@ -58,10 +57,10 @@
 |---|---|
 | CanMV K230 开发板 + 摄像头 | 视觉主控，跑 `26h.py` |
 | ST7701 800×480 LCD | 调试显示（`Display.init(Display.ST7701)`） |
-| Emm_V5 闭环步进驱动器 + 步进电机 | 翻管道执行器，串口协议 |
+| Emm_V5 闭环步进驱动器 + 步进电机 | 翻管道执行器，串口协议（张大头 X42S V2.0B） |
 | MSPM0G3507 主控板 | 底盘 + 任务调度（完整 CCS Theia 固件已整合至 [`firmware/mspm0_chassis/`](../firmware/mspm0_chassis/)） |
-| 管道机构 + 钢球 | 赛题规格：长 25 cm 4 分 PPR 水管（外径 2 cm × 壁厚 0.34 cm）+ 直径 1 cm 钢球（详见 `01_problem_spec.pdf` 图 2/图 3）；机构实拍照片【待补充】 |
-| 电源 | 【待补充：电机电源电压/电流规格；K230 供电方式】 |
+| 管道机构 + 钢球 | 赛题规格：长 25 cm 4 分 PPR 水管（OD 20 mm × ID 14.4 mm，绿槽高对比涂层）+ Ø10 mm 钢球 + 曲柄摇杆四连杆（`31/35/55.5/13 mm`），1:1 CAD 见 [`cad/26h_vehicle_assembly_views.png`](../cad/26h_vehicle_assembly_views.png) |
+| 电源 | **12V 动力锂电池**供轮趣底盘电机与 X42S 步进动力口（12~24V）；**独立 5V / 2A~3A 电源（充电宝或独立 DC-DC）**供 K230，防止电机起步压降致视觉板重启；MSPM0 / K230 / X42S 三方星形共地（详见 [`06_hardware_bom_and_mechanics.md`](06_hardware_bom_and_mechanics.md) 第 4 节） |
 
 ### 2.2 K230 ↔ Emm_V5（UART1，115200）
 
@@ -91,9 +90,9 @@
 
 ### 2.4 相机安装
 
-- 相机侧视管道，画面里管道呈水平直线，球心落在 **y≈240** 附近（640×480）。
+- 相机架于俯视龙门架横梁（实车底盘顶面以上约 `200~220 mm`，覆盖整根 25 cm 管道，1:1 装配参考 [`cad/26h_vehicle_assembly_views.png`](../cad/26h_vehicle_assembly_views.png)），使画面里管道呈水平直线、球心落在 **y≈240** 附近（640×480）。
 - 识别只在一条横带里找球，**相机位置就是识别的几何基准，装好后就不能再动**。动了 → 路线图④⑤⑥重做。
-- 【待补充：旧机相机安装高度/俯仰角照片、光照布置（金属高光评分依赖光源）】
+- 光照建议：室内均匀漫射顶光 + 绿色哑光管槽底色即可在 Ø10 mm 镜面钢球表面形成稳定中性白高光；避免强点光源斜射在白色管壁边缘拉出细长亮条（如换场地或光源导致霍夫圆波动，可参考二次复刻 v2 的 LAB `find_blobs` 路线，见 [`docs/records/MAIXCAM2_V2_Q3_PASS_HANDOFF.md`](records/MAIXCAM2_V2_Q3_PASS_HANDOFF.md)）。
 
 ---
 
@@ -152,7 +151,7 @@ sensor.snapshot() 640×480 RGB565
 - `neutral = min(R,G,B) - (max-min)/2`：钢球高光是**中性白**（三通道接近），彩色管壁/背景此项低；
 - `brightest - darkest`：球面高光与暗边缘的**局部明暗反差**大，平坦阴影此项低；
 - 得分 = 最佳中性度 + 反差，乘权重 5 计入总分。
-- **前提：要有光源打出高光。** 光照条件变了这个评分会失效，【待补充：旧机光源布置】。
+- **前提：要有均匀顶光/漫射光打出球面高光**（配合槽内绿色哑光底色放大中性度区分）；若新场地逆光或过暗导致高光评分衰减，可在龙门架补一条柔光灯带或适当下调 `METAL_APPEARANCE_WEIGHT`。
 
 **候选总分**（`select_circle`，`26h.py:993-1019`）：
 
@@ -398,16 +397,15 @@ TASK3_DONE,...,PLUSOK:1,FINALOK:1,WITHIN_5S:1,PASS:1
 5. 视觉约 200ms/帧，控制周期名义 20ms 实际跟帧率走；观察器 dt 钳位 100ms 与帧率不匹配是历史遗留，旧机参数已实机补偿，**不要单独"修"它**，要改就整套重调。
 6. 状态帧 elapsed 封顶 25.5s（任务 3 的 5s 不受影响；任务 5/6 的 30s 会饱和，MSPM0 端别依赖它判超时）。
 7. 任务 6 协议注释写"锁定 15 帧"，实际是 9 帧截尾均值（`TARGET_CAPTURE_SAMPLES=9`），注释过时，以代码为准。
-8. MSPM0 工程源码与任务 2~6 联调时序详见 [`firmware/mspm0_chassis/README.md`](../firmware/mspm0_chassis/README.md)；比赛现场光照条件照片【待补充】。
+8. MSPM0 工程源码与任务 2~6 联调时序详见 [`firmware/mspm0_chassis/README.md`](../firmware/mspm0_chassis/README.md)；硬件引脚级直连关系详见 [`assets/wiring_pinout.svg`](assets/wiring_pinout.svg)。
 
 ---
 
 ## 附：交接清单
 
-- [ ] `26h.py` 源码
-- [ ] MSPM0 工程源码
-- [ ] 机构照片 + 接线照片（标注引脚）
-- [ ] 一段旧机第三问 PASS 的实机视频 + 对应串口日志（用于二次复刻对照确认"调通长什么样"）
-- [ ] 三点标定的原始记录（当时球放哪、读到的 x 是多少）
-- [ ] 本文档【待补充】处填完
-- [ ] 二次复刻调通后：新参数回填文档 + 新机 PASS 视频/日志存档
+- [x] `26h.py` 源码（[`firmware/k230_vision/26h.py`](../firmware/k230_vision/26h.py)）
+- [x] MSPM0 工程源码（[`firmware/mspm0_chassis/`](../firmware/mspm0_chassis/)）
+- [x] 1:1 整车 3D CAD 四视图与引脚级接线图（[`cad/26h_vehicle_assembly_views.png`](../cad/26h_vehicle_assembly_views.png) · [`assets/wiring_pinout.svg`](assets/wiring_pinout.svg)）
+- [x] 旧机第三问 PASS 实测串口日志（[`records/Q3_PASS_20260801.md`](records/Q3_PASS_20260801.md)）与三点标定基线（`-5 / 0 / +5 cm` = `178 / 293 / 407 px`）
+- [x] 二次复刻 MaixCAM2 v2 第三问 3/3 PASS 交接归档（[`records/MAIXCAM2_V2_Q3_PASS_HANDOFF.md`](records/MAIXCAM2_V2_Q3_PASS_HANDOFF.md)）
+- [ ] 可选补充：实车机构与比赛现场光照实拍照片、实车运行演示视频 / GIF

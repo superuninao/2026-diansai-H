@@ -1,0 +1,214 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 620" width="1180" height="620" role="img" aria-label="2026 电赛 H 题硬件引脚级直连接线图（K230 正式版 &amp; MaixCAM2 v2 对照）">
+  <defs>
+    <style>
+      .font { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Segoe UI", system-ui, sans-serif; }
+      .mono { font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace; }
+      .title { font-size: 20px; font-weight: 700; fill: #0F172A; }
+      .subtitle { font-size: 12.5px; fill: #475569; }
+      .zone-blue { font-size: 12.5px; font-weight: 700; fill: #1D4ED8; }
+      .zone-teal { font-size: 12.5px; font-weight: 700; fill: #0F766E; }
+      .zone-amber { font-size: 12.5px; font-weight: 700; fill: #B45309; }
+      .card-hdr { font-size: 14px; font-weight: 700; fill: #FFFFFF; }
+      .pin-lbl { font-size: 11.5px; font-weight: 700; fill: #0F172A; }
+      .pin-sub { font-size: 11px; fill: #475569; }
+      .wire-lbl { font-size: 10.5px; font-weight: 700; }
+      .warn-txt { font-size: 11.5px; font-weight: 700; fill: #B91C1C; }
+      .note-txt { font-size: 11.5px; font-weight: 600; fill: #92400E; }
+      .pill-txt { font-size: 10.5px; font-weight: 700; fill: #FFFFFF; }
+    </style>
+
+    <filter id="cardShadow" x="-4%" y="-6%" width="108%" height="116%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+
+    <marker id="arr-tx" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#2563EB"/>
+    </marker>
+    <marker id="arr-rx" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#0D9488"/>
+    </marker>
+    <marker id="arr-mot" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#D97706"/>
+    </marker>
+    <marker id="arr-pwr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#DC2626"/>
+    </marker>
+  </defs>
+
+  <!-- White Canvas Safe for Light & Dark Mode -->
+  <rect x="4" y="4" width="1172" height="612" rx="16" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="30" y="38" class="font title">2026 电赛 H 题 · 硬件引脚级直连接线与供电共地图</text>
+  <text x="30" y="59" class="font subtitle">上区：省一正式版（MSPM0G3507 + K230 + 张大头 X42S） · 下左：MaixCAM2 v2 替换对照 · 下右：独立稳压与星形共地</text>
+  <rect x="910" y="21" width="114" height="24" rx="12" fill="#2563EB"/>
+  <text x="967" y="37" text-anchor="middle" class="font pill-txt">3.3V TTL 交叉</text>
+  <rect x="1034" y="21" width="116" height="24" rx="12" fill="#DC2626"/>
+  <text x="1092" y="37" text-anchor="middle" class="font pill-txt">三方必须共地</text>
+
+  <!-- ==================== TOP ZONE: OFFICIAL K230 + MSPM0 + X42S ==================== -->
+  <rect x="24" y="78" width="1132" height="274" rx="12" fill="#F8FAFC" stroke="#93C5FD" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <rect x="42" y="67" width="396" height="22" rx="11" fill="#DBEAFE" stroke="#93C5FD" stroke-width="1"/>
+  <text x="240" y="82" text-anchor="middle" class="font zone-blue">正式获奖版物理接线（115200 8N1 · 禁止两路 UART 并线）</text>
+
+  <!-- Card A: MSPM0G3507 -->
+  <g filter="url(#cardShadow)">
+    <rect x="42" y="102" width="290" height="232" rx="10" fill="#FFFFFF" stroke="#2563EB" stroke-width="1.6"/>
+    <path d="M 42 112 Q 42 102 52 102 L 322 102 Q 332 102 332 112 L 332 136 L 42 136 Z" fill="#2563EB"/>
+    <text x="187" y="124" text-anchor="middle" class="font card-hdr">天猛星 MSPM0G3507 底盘主控</text>
+
+    <!-- Right-aligned UART pins -->
+    <rect x="186" y="150" width="134" height="24" rx="5" fill="#EFF6FF" stroke="#BFDBFE"/>
+    <text x="253" y="166" text-anchor="middle" class="mono pin-lbl" fill="#1D4ED8">PB6 (UART_TX)</text>
+    <rect x="186" y="182" width="134" height="24" rx="5" fill="#F0FDFA" stroke="#99F6E4"/>
+    <text x="253" y="198" text-anchor="middle" class="mono pin-lbl" fill="#0F766E">PB7 (UART_RX)</text>
+    <rect x="186" y="214" width="134" height="24" rx="5" fill="#F1F5F9" stroke="#CBD5E1"/>
+    <text x="253" y="230" text-anchor="middle" class="mono pin-lbl">GND (逻辑共地)</text>
+
+    <!-- Left-aligned chassis peripherals -->
+    <text x="54" y="166" class="font pin-lbl">按键与底盘外设</text>
+    <text x="54" y="186" class="mono pin-sub">PB14 → 选题按键</text>
+    <text x="54" y="204" class="mono pin-sub">PB21 → 启停/急停</text>
+    <text x="54" y="222" class="font pin-sub">(按键均低电平有效)</text>
+
+    <line x1="54" y1="248" x2="320" y2="248" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="54" y="267" class="font pin-sub">• 8 路数字灰度：AD0/AD1/AD2 + OUT</text>
+    <text x="54" y="286" class="font pin-sub">• 0.96" OLED：I2C (0x3C)</text>
+    <text x="54" y="305" class="font pin-sub">• 轮趣双编码电机：AIN/PWMA · BIN/PWMB</text>
+    <text x="54" y="324" class="font pin-sub" fill="#DC2626">※ MSPM0 不直接连接步进驱动器</text>
+  </g>
+
+  <!-- Wires: MSPM0 <-> K230 -->
+  <line x1="332" y1="162" x2="444" y2="162" stroke="#2563EB" stroke-width="2.2" marker-end="url(#arr-tx)"/>
+  <text x="388" y="155" text-anchor="middle" class="mono wire-lbl" fill="#2563EB">TX → RX</text>
+
+  <line x1="448" y1="194" x2="336" y2="194" stroke="#0D9488" stroke-width="2.2" marker-end="url(#arr-rx)"/>
+  <text x="392" y="187" text-anchor="middle" class="mono wire-lbl" fill="#0D9488">RX ← TX</text>
+
+  <line x1="332" y1="226" x2="448" y2="226" stroke="#334155" stroke-width="2.2" stroke-dasharray="5 3"/>
+  <text x="390" y="241" text-anchor="middle" class="font wire-lbl" fill="#334155">GND 共地</text>
+
+  <rect x="339" y="256" width="102" height="46" rx="6" fill="#FFFFFF" stroke="#BFDBFE"/>
+  <text x="390" y="274" text-anchor="middle" class="font pin-sub" style="font-weight:700;fill:#1E40AF;">8 字节 XOR</text>
+  <text x="390" y="292" text-anchor="middle" class="mono pin-sub" style="font-size:9.6px;">A5 5A 10/11/20</text>
+
+  <!-- Card B: CanMV K230 -->
+  <g filter="url(#cardShadow)">
+    <rect x="448" y="102" width="318" height="232" rx="10" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.6"/>
+    <path d="M 448 112 Q 448 102 458 102 L 756 102 Q 766 102 766 112 L 766 136 L 448 136 Z" fill="#0D9488"/>
+    <text x="607" y="124" text-anchor="middle" class="font card-hdr">01Studio CanMV K230（视觉控制主控）</text>
+
+    <!-- Left side: UART2 -->
+    <rect x="460" y="150" width="138" height="24" rx="5" fill="#EFF6FF" stroke="#BFDBFE"/>
+    <text x="529" y="166" text-anchor="middle" class="mono pin-lbl" fill="#1D4ED8">IO12 (UART2_RX)</text>
+    <rect x="460" y="182" width="138" height="24" rx="5" fill="#F0FDFA" stroke="#99F6E4"/>
+    <text x="529" y="198" text-anchor="middle" class="mono pin-lbl" fill="#0F766E">IO11 (UART2_TX)</text>
+    <rect x="460" y="214" width="138" height="24" rx="5" fill="#F1F5F9" stroke="#CBD5E1"/>
+    <text x="529" y="230" text-anchor="middle" class="mono pin-lbl">GND (共地)</text>
+
+    <!-- Right side: UART1 -->
+    <rect x="616" y="150" width="138" height="24" rx="5" fill="#FFFBEB" stroke="#FDE68A"/>
+    <text x="685" y="166" text-anchor="middle" class="mono pin-lbl" fill="#B45309">IO3 (UART1_TX)</text>
+    <rect x="616" y="182" width="138" height="24" rx="5" fill="#FEF3C7" stroke="#FCD34D"/>
+    <text x="685" y="198" text-anchor="middle" class="mono pin-lbl" fill="#92400E">IO4 (UART1_RX)</text>
+    <rect x="616" y="214" width="138" height="24" rx="5" fill="#F1F5F9" stroke="#CBD5E1"/>
+    <text x="685" y="230" text-anchor="middle" class="mono pin-lbl">GND (共地)</text>
+
+    <line x1="460" y1="248" x2="754" y2="248" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="464" y="268" class="font pin-sub">• 主程序：<tspan class="mono">firmware/k230_vision/26h.py</tspan>（ITER=2）</text>
+    <text x="464" y="288" class="font pin-sub">• 供电：独立 <tspan class="mono">5V / 2A~3A</tspan> 稳压（严禁与步进共弱压路）</text>
+    <text x="464" y="308" class="font pin-sub">• 独立无线图传：由<tspan style="font-weight:700;fill:#6D28D9;">第 2 块 K230</tspan> 单独推 720p RTSP</text>
+    <text x="464" y="325" class="font pin-sub" style="font-size:10.5px;fill:#DC2626;">※ 无底盘单测 Q3：USB-TTL 接 IO11/IO12 发启动帧</text>
+  </g>
+
+  <!-- Wires: K230 <-> X42S -->
+  <line x1="766" y1="162" x2="872" y2="162" stroke="#D97706" stroke-width="2.2" marker-end="url(#arr-mot)"/>
+  <text x="819" y="155" text-anchor="middle" class="mono wire-lbl" fill="#B45309">TX → RX</text>
+
+  <line x1="876" y1="194" x2="770" y2="194" stroke="#B45309" stroke-width="2.2" marker-end="url(#arr-mot)"/>
+  <text x="823" y="187" text-anchor="middle" class="mono wire-lbl" fill="#92400E">RX ← TX</text>
+
+  <line x1="766" y1="226" x2="876" y2="226" stroke="#334155" stroke-width="2.2" stroke-dasharray="5 3"/>
+  <text x="821" y="241" text-anchor="middle" class="font wire-lbl" fill="#334155">信号 GND</text>
+
+  <rect x="772" y="256" width="98" height="46" rx="6" fill="#FFFFFF" stroke="#FDE68A"/>
+  <text x="821" y="274" text-anchor="middle" class="font pin-sub" style="font-weight:700;fill:#B45309;">Emm_V5</text>
+  <text x="821" y="292" text-anchor="middle" class="mono pin-sub" style="font-size:9.6px;">0xFD/0xFE/0x0A</text>
+
+  <!-- Card C: X42S Stepper -->
+  <g filter="url(#cardShadow)">
+    <rect x="876" y="102" width="262" height="232" rx="10" fill="#FFFFFF" stroke="#D97706" stroke-width="1.6"/>
+    <path d="M 876 112 Q 876 102 886 102 L 1128 102 Q 1138 102 1138 112 L 1138 136 L 876 136 Z" fill="#D97706"/>
+    <text x="1007" y="124" text-anchor="middle" class="font card-hdr">张大头 X42S V2.0B（Emm_V5）</text>
+
+    <rect x="890" y="150" width="110" height="24" rx="5" fill="#FFFBEB" stroke="#FDE68A"/>
+    <text x="945" y="166" text-anchor="middle" class="mono pin-lbl" fill="#B45309">UART RX</text>
+    <rect x="890" y="182" width="110" height="24" rx="5" fill="#FEF3C7" stroke="#FCD34D"/>
+    <text x="945" y="198" text-anchor="middle" class="mono pin-lbl" fill="#92400E">UART TX</text>
+    <rect x="890" y="214" width="110" height="24" rx="5" fill="#F1F5F9" stroke="#CBD5E1"/>
+    <text x="945" y="230" text-anchor="middle" class="mono pin-lbl">信号 GND</text>
+
+    <rect x="1010" y="150" width="116" height="88" rx="6" fill="#FEF2F2" stroke="#FECACA"/>
+    <text x="1068" y="172" text-anchor="middle" class="font pin-lbl" fill="#B91C1C">动力口供电</text>
+    <text x="1068" y="194" text-anchor="middle" class="mono pin-sub" style="font-weight:700;fill:#991B1B;">12V ~ 24V</text>
+    <text x="1068" y="212" text-anchor="middle" class="font pin-sub" style="font-size:10px;">(最高 29V · 3A)</text>
+    <text x="1068" y="229" text-anchor="middle" class="font pin-sub" style="font-size:10px;">接 12V 锂电池</text>
+
+    <line x1="890" y1="248" x2="1126" y2="248" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="892" y="268" class="font pin-sub">• 地址：<tspan class="mono">0x01</tspan> · 细分：<tspan class="mono">6400 脉冲/圈</tspan></text>
+    <text x="892" y="288" class="font pin-sub">• K230 原车：<tspan class="mono">300 RPM, ACC=250</tspan></text>
+    <text x="892" y="308" class="font pin-sub">• Maix v2 复刻：<tspan class="mono">20 RPM, ACC=0</tspan></text>
+    <text x="892" y="325" class="font pin-sub">• 机械：35/55.5 mm 四连杆驱动 25 cm 管</text>
+  </g>
+
+  <!-- ==================== BOTTOM LEFT: MAIXCAM2 V2 COMPARISON ==================== -->
+  <rect x="24" y="374" width="566" height="178" rx="12" fill="#F0FDFA" stroke="#5EEAD4" stroke-width="1.5"/>
+  <rect x="42" y="363" width="390" height="22" rx="11" fill="#CCFBF1" stroke="#5EEAD4" stroke-width="1"/>
+  <text x="237" y="378" text-anchor="middle" class="font zone-teal">MaixCAM2 v2 升级替换接线（main_maixcam2_v2.py）</text>
+
+  <!-- Two clean channel rows -->
+  <rect x="42" y="396" width="530" height="44" rx="7" fill="#FFFFFF" stroke="#99F6E4"/>
+  <text x="56" y="414" class="font pin-lbl" fill="#0F766E">电机通道 · UART2 (/dev/ttyS2)</text>
+  <text x="56" y="432" class="mono pin-sub" style="font-size:10.5px;">B0(TX) → X42S RX  |  B1(RX) ← X42S TX  |  GND ↔ GND  (88.0 pulses/deg, SIGN=-1)</text>
+
+  <rect x="42" y="448" width="530" height="44" rx="7" fill="#FFFFFF" stroke="#BFDBFE"/>
+  <text x="56" y="466" class="font pin-lbl" fill="#1D4ED8">主控通道 · UART4 (/dev/ttyS4)</text>
+  <text x="56" y="484" class="mono pin-sub" style="font-size:10.5px;">A21(TX) → MSPM0 PB7  |  A22(RX) ← MSPM0 PB6  |  GND ↔ GND  (禁接 UART0!)</text>
+
+  <rect x="42" y="500" width="530" height="40" rx="7" fill="#FEF2F2" stroke="#FCA5A5"/>
+  <text x="54" y="517" class="font warn-txt" style="font-size:10.5px;">⚠ 接 UART4 前必关：屏幕 Settings → Communication Protocol → Disable</text>
+  <text x="54" y="533" class="font pin-sub" style="font-size:10.2px;fill:#991B1B;">否则出厂服务会占用 /dev/ttyS4 导致乱码；v1 版 main_maixcam2.py 默认通道相反，切换须核对。</text>
+
+  <!-- ==================== BOTTOM RIGHT: POWER & STAR GROUND ==================== -->
+  <rect x="610" y="374" width="546" height="178" rx="12" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.5"/>
+  <rect x="628" y="363" width="276" height="22" rx="11" fill="#FEF3C7" stroke="#FCD34D" stroke-width="1"/>
+  <text x="766" y="378" text-anchor="middle" class="font zone-amber">独立稳压供电与三方星形共地（防压降重启）</text>
+
+  <!-- Power Tree Boxes -->
+  <rect x="628" y="396" width="136" height="46" rx="7" fill="#DC2626"/>
+  <text x="696" y="416" text-anchor="middle" class="font card-hdr" style="font-size:12.5px;">12V 动力锂电池</text>
+  <text x="696" y="433" text-anchor="middle" class="font pill-txt" style="font-weight:500;">主动力电源</text>
+
+  <line x1="764" y1="419" x2="796" y2="419" stroke="#DC2626" stroke-width="2" marker-end="url(#arr-pwr)"/>
+  <rect x="800" y="396" width="338" height="46" rx="7" fill="#FFFFFF" stroke="#FECACA"/>
+  <text x="812" y="415" class="font pin-sub">• 轮趣底盘电机驱动（MG513XP28_12V × 2）</text>
+  <text x="812" y="433" class="font pin-sub">• 张大头 X42S 动力口 + 独立 5V/3.3V 降压给 MSPM0</text>
+
+  <rect x="628" y="450" width="136" height="46" rx="7" fill="#0D9488"/>
+  <text x="696" y="470" text-anchor="middle" class="font card-hdr" style="font-size:12.5px;">独立 5V (2A~3A)</text>
+  <text x="696" y="487" text-anchor="middle" class="font pill-txt" style="font-weight:500;">充电宝 / 独立 DC-DC</text>
+
+  <line x1="764" y1="473" x2="796" y2="473" stroke="#0D9488" stroke-width="2" marker-end="url(#arr-rx)"/>
+  <rect x="800" y="450" width="338" height="46" rx="7" fill="#FFFFFF" stroke="#99F6E4"/>
+  <text x="812" y="469" class="font pin-sub">• 视觉控制板（CanMV K230 #1 或 MaixCAM2）</text>
+  <text x="812" y="487" class="font pin-sub">• 独立无线图传 K230 #2（隔离步进大电流起步压降）</text>
+
+  <rect x="628" y="504" width="510" height="36" rx="7" fill="#FEF3C7" stroke="#F59E0B"/>
+  <text x="883" y="527" text-anchor="middle" class="font note-txt">★ 星形共地铁律：MSPM0 GND —— 视觉板 GND —— X42S 信号 GND 必须可靠共地！</text>
+
+  <!-- Footer Banner -->
+  <rect x="24" y="566" width="1132" height="34" rx="8" fill="#F1F5F9" stroke="#CBD5E1"/>
+  <text x="590" y="587" text-anchor="middle" class="font pin-sub" style="font-weight:600;fill:#334155;">
+    安全提示：全部串口均为 3.3V TTL 电平 · USB-TTL 单测仅连 TX/RX/GND 切勿反供电机电 · 图传与视觉控制严禁同板混跑
+  </text>
+</svg>

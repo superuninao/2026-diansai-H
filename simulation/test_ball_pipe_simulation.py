@@ -1,6 +1,9 @@
 import unittest
 
+import cv2
 import numpy as np
+
+import steel_ball_detector_v2 as det_v2
 
 try:
     from ball_pipe_simulation import (
@@ -15,6 +18,63 @@ try:
     _HAS_SIM = True
 except ImportError:
     _HAS_SIM = False
+
+
+class SteelBallDetectorV2Tests(unittest.TestCase):
+    """针对仓库内现存 steel_ball_detector_v2.py 的离线真实视觉单测。"""
+
+    @staticmethod
+    def _make_green_pipe_bgr(ball_x_cm, roi=(40, 120, 560, 96), pipe_length_cm=25.0):
+        frame = np.full((360, 640, 3), (35, 35, 35), dtype=np.uint8)
+        rx, ry, rw, rh = roi
+        # 绿色哑光剖槽 PPR 水管（BGR 通道 G 明显高于 B/R）
+        frame[ry : ry + rh, rx : rx + rw] = (42, 138, 36)
+        # 管壁细长反光条干扰（检验长宽比与圆形度过滤）
+        cv2.rectangle(
+            frame,
+            (rx + 60, ry + 12),
+            (rx + 260, ry + 16),
+            (225, 225, 225),
+            -1,
+        )
+        if ball_x_cm is not None:
+            x_norm = 0.5 + ball_x_cm / pipe_length_cm
+            bx = int(round(rx + x_norm * (rw - 1)))
+            by = ry + rh // 2
+            radius = max(5, int(round(0.016 * rw)))
+            cv2.circle(frame, (bx, by), radius, (125, 125, 125), -1)
+            cv2.circle(frame, (bx, by), radius, (35, 35, 35), 1)
+            cv2.circle(frame, (bx - 2, by - 2), max(2, radius // 3), (242, 242, 242), -1)
+        return frame
+
+    def test_roi_helpers(self) -> None:
+        self.assertEqual(det_v2.parse_roi("10, 20, 300, 80"), (10, 20, 300, 80))
+        self.assertEqual(det_v2.clamp_roi((-5, 10, 999, 50), 640, 360), (0, 10, 640, 50))
+        scaled = det_v2.scaled_default_roi(640, 360)
+        self.assertEqual(len(scaled), 4)
+        self.assertGreater(scaled[2], 500)
+
+    def test_green_pipe_ball_tracking(self) -> None:
+        roi = (40, 120, 560, 96)
+        detector = det_v2.SteelBallDetector(roi=roi, pipe_length_cm=25.0)
+        xs_cm = np.linspace(-8.5, 8.5, 35)
+        errors_cm = []
+        detected = 0
+        for true_cm in xs_cm:
+            frame = self._make_green_pipe_bgr(float(true_cm), roi=roi)
+            det = detector.detect(frame)
+            if det is not None:
+                detected += 1
+                _, x_cm, _ = detector.position(det)
+                errors_cm.append(abs(x_cm - float(true_cm)))
+        self.assertGreaterEqual(detected / len(xs_cm), 0.95)
+        self.assertLess(max(errors_cm), 0.35)
+
+    def test_empty_green_pipe_no_false_positive(self) -> None:
+        roi = (40, 120, 560, 96)
+        detector = det_v2.SteelBallDetector(roi=roi, pipe_length_cm=25.0)
+        empty = self._make_green_pipe_bgr(None, roi=roi)
+        self.assertIsNone(detector.detect(empty))
 
 
 @unittest.skipUnless(_HAS_SIM, "ball_pipe_simulation.py driver is not bundled in this archive")

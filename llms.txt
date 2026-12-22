@@ -36,9 +36,13 @@
 
 ## MaixCAM2 Upgrade (v1 & v2), Wireless Tools & Simulation
 
-- [upgrade_maixcam2/README.md](upgrade_maixcam2/README.md): MaixCAM2 v2 (real-hardware Q3 3/3 PASS architecture) & v1 (60 FPS OpenCV) guide, UART2/UART4 pin mapping & Comm Protocol disable notice.
+- [docs/assets/wiring_pinout.svg](docs/assets/wiring_pinout.svg): Pin-level wiring diagram for official K230 + MSPM0 + X42S, MaixCAM2 v2 replacement mapping (UART2/UART4 + Comm Protocol disable), and star-ground power isolation.
+- [upgrade_maixcam2/README.md](upgrade_maixcam2/README.md): MaixCAM2 v2 (real-hardware Q3 3/3 PASS architecture) & v1 (60 FPS OpenCV) guide, single-file step1-3 bring-up order, UART2/UART4 pin mapping & Comm Protocol disable notice.
 - [upgrade_maixcam2/main_maixcam2_v2.py](upgrade_maixcam2/main_maixcam2_v2.py): Single-file MaixCAM2 v2 reference controller (30 FPS LAB `find_blobs`, 4-frame OLS velocity, 0.32 deg/cm U-bow pipe feedforward, ACCEL=0/RPM=20 + slew limiter, 4-stage Q3 & anti-windup Q4-Q6 HOLD).
-- [upgrade_maixcam2/sim_verify_v2.py](upgrade_maixcam2/sim_verify_v2.py): Nonlinear physics simulation & offline verification suite for v2 (stick-slip friction, U-bow pipe, Q3 5-case stress test, Q4-Q6 15s vehicle disturbance hold, LAB tracker & protocol checks).
+- [upgrade_maixcam2/step1_motor_bench_v2.py](upgrade_maixcam2/step1_motor_bench_v2.py): Single-file v2 motor bench tool (UART2 polarity, 88 pulses/deg, ACCEL=0/RPM=20 smoothness).
+- [upgrade_maixcam2/step2_vision_calib_v2.py](upgrade_maixcam2/step2_vision_calib_v2.py): Single-file v2 30 FPS LAB vision & 3-point pixel calibration tool.
+- [upgrade_maixcam2/step3_host_uart_test_v2.py](upgrade_maixcam2/step3_host_uart_test_v2.py): Single-file v2 UART4-to-MSPM0 8-byte protocol bidirectional handshake probe.
+- [upgrade_maixcam2/sim_verify_v2.py](upgrade_maixcam2/sim_verify_v2.py): Nonlinear physics simulation & offline verification suite for v2 (stick-slip friction, U-bow pipe, Q3 5-case stress test, Q4-Q6 15s vehicle disturbance hold, LAB tracker, step1-3 & protocol checks).
 - [upgrade_maixcam2/main_maixcam2.py](upgrade_maixcam2/main_maixcam2.py): MaixCAM2 v1 60 Hz OpenCV HoughCircles cascaded controller.
 - [upgrade_maixcam2/test_offline_logic.py](upgrade_maixcam2/test_offline_logic.py): Offline PC unit test suite for v1 (protocol, Alpha-Beta observer, Task 3/6 state machine, OpenCV detector).
 - [tools/README.md](tools/README.md): Requirement 1 standalone K230 H.264 RTSP streamer and Node.js + FFmpeg web recording console.

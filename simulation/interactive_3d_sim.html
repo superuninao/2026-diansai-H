@@ -418,13 +418,16 @@
   .seg-pair button {
     appearance: none;
     border: none;
+    border-right: 1px solid var(--rule);
     background: var(--paper);
     color: var(--ink-muted);
     font-family: var(--sans);
-    font-size: 11px;
-    padding: 3px 9px;
+    font-size: 10.4px;
+    padding: 3px 6.5px;
     cursor: pointer;
+    white-space: nowrap;
   }
+  .seg-pair button:last-child { border-right: none; }
   .seg-pair button.active { background: var(--cobalt); color: #ffffff; }
   .slider-group { margin-bottom: 8px; }
   .slider-group:last-child { margin-bottom: 0; }
@@ -590,10 +593,11 @@
 
       <div class="drawer-section">
         <div class="ctrl-row">
-          <span class="ctrl-label">视觉采样链路</span>
+          <span class="ctrl-label">视觉控制链路</span>
           <div class="seg-pair">
-            <button id="btnK230" class="active">K230 实机 (5 FPS)</button>
-            <button id="btnMaix">MaixCAM2 预览 (60 FPS)</button>
+            <button id="btnK230" class="active">K230 5Hz</button>
+            <button id="btnMaixV2">Maix v2 30Hz</button>
+            <button id="btnMaix">Maix v1 60Hz</button>
           </div>
         </div>
 
@@ -616,6 +620,10 @@
         <div class="slider-group">
           <div class="slider-top"><span>PPR 管静摩擦等效倾角</span><span class="ctrl-val" id="valStiction">0.28°</span></div>
           <input type="range" id="slStiction" min="0.00" max="0.60" step="0.02" value="0.28" />
+        </div>
+        <div class="slider-group">
+          <div class="slider-top"><span>切槽 PPR 浅 U 弯管斜率 (v2 前馈)</span><span class="ctrl-val" id="valBow">0.00 °/cm</span></div>
+          <input type="range" id="slBow" min="0.00" max="0.36" step="0.02" value="0.00" />
         </div>
 
         <div class="mini-metrics">
@@ -731,7 +739,8 @@
     plusReached: false, plusReachErr: 99.0, maxAbsErr: 0.0,
     holdTimer: 0.0, lockSamples: [],
     taskDone: false, taskPass: null, verdictText: "",
-    kp: 1.23, kv: 0.65, stictionDeg: 0.28, manualPhi: 0.0, initPosCm: 4.0,
+    kp: 1.23, kv: 0.65, stictionDeg: 0.28, bowDegPerCm: 0.0, manualPhi: 0.0, initPosCm: 4.0,
+    v2Hist: [],
     history: [],
     rtspFrames: 0
   };
@@ -744,7 +753,11 @@
 
   function updateBadges() {
     document.getElementById("fpsSummary").textContent =
-      sim.visionProfile === "k230" ? "K230 实机 5 FPS (205 ms)" : "MaixCAM2 预览 60 FPS (16.7 ms)";
+      sim.visionProfile === "k230"
+        ? "K230 实机 5 FPS (205 ms)"
+        : sim.visionProfile === "maix_v2"
+          ? `Maix v2 30 FPS (弯管 ${sim.bowDegPerCm.toFixed(2)}°/cm)`
+          : "Maix v1 60 FPS (16.7 ms)";
     const mb = document.getElementById("missionBadge");
     mb.className = "status-pill";
     if (sim.mode === "manual") {
@@ -765,12 +778,16 @@
     sim.carPhase = "STOP";
     sim.xCm = sim.mode === "q6" ? sim.initPosCm : 0.0;
     sim.vCmS = 0; sim.aCmS2 = 0;
-    sim.motorDeg = sim.mode === "manual" ? sim.manualPhi : 0.0;
+    const initBowMotorDeg = sim.visionProfile === "maix_v2"
+      ? Math.max(-16.0, Math.min(16.0, -(sim.bowDegPerCm * sim.xCm) / 0.14))
+      : 0.0;
+    sim.motorDeg = sim.mode === "manual" ? sim.manualPhi : initBowMotorDeg;
     sim.motorTargetDeg = sim.motorDeg;
     sim.extKickCmS2 = 0; sim.extKickTimer = 0; sim.totalDisturbCmS2 = 0;
     sim.visionAccum = 0;
     sim.measX = sim.xCm; sim.measPrevX = sim.xCm;
     sim.estV = 0; sim.estA = 0; sim.prevEstV = 0;
+    sim.v2Hist = [{ t: 0, x: sim.xCm }];
     sim.holdBiasDeg = 0; sim.assistDeg = 0;
     sim.plusReached = false; sim.plusReachErr = 99.0; sim.maxAbsErr = 0.0;
     sim.holdTimer = 0; sim.lockSamples = [];
@@ -786,7 +803,10 @@
       logLine("要求 2：START(2) 纯底盘跑圈 (A→B→C→D→A, 6.14 m) 并近 A 刹停");
     } else if (sim.mode === "q3") {
       sim.targetCm = 5.0; sim.phase = "TO_PLUS5";
-      logLine("要求 3：START(3) A5 5A 10 03 00 00 00 EC — 静止 O→+5→-5 cm (≤5 s)");
+      const profileTag = sim.visionProfile === "maix_v2"
+        ? ` [Maix v2 30FPS LAB · 弯管前馈 ${sim.bowDegPerCm.toFixed(2)}°/cm]`
+        : "";
+      logLine(`要求 3：START(3) A5 5A 10 03 00 00 00 EC — 静止 O→+5→-5 cm (≤5 s)${profileTag}`);
     } else if (sim.mode === "q4") {
       sim.targetCm = 0.0; sim.phase = "AB_HOLD_0"; sim.carPhase = "RUN";
       logLine("要求 4：START(4) 带车直道 A→B (1.5 m, ≤8 s)，加减速抗扰稳中 0 cm");
@@ -863,12 +883,32 @@
   }
 
   function runVisionControllerStep(dtCtrl) {
+    const isV2 = sim.visionProfile === "maix_v2";
     const noise = (Math.random() - 0.5) * (sim.visionProfile === "k230" ? 0.05 : 0.025);
-    sim.measX = sim.xCm + noise;
-    const rawV = (sim.measX - sim.measPrevX) / Math.max(0.015, dtCtrl);
+    const rawMeas = sim.xCm + noise;
+    if (isV2) {
+      // MaixCAM2 v2: 0.75 轻平滑（无死区）+ 4 帧滑窗最小二乘直线斜率测速
+      sim.measX = 0.75 * rawMeas + 0.25 * sim.measX;
+      sim.v2Hist.push({ t: sim.t, x: sim.measX });
+      if (sim.v2Hist.length > 4) sim.v2Hist.shift();
+      if (sim.v2Hist.length >= 2) {
+        const n = sim.v2Hist.length;
+        let mt = 0, mx = 0;
+        for (const p of sim.v2Hist) { mt += p.t; mx += p.x; }
+        mt /= n; mx /= n;
+        let num = 0, den = 0;
+        for (const p of sim.v2Hist) { const d = p.t - mt; num += d * (p.x - mx); den += d * d; }
+        sim.estV = den > 1e-9 ? Math.max(-35, Math.min(35, num / den)) : 0;
+      } else {
+        sim.estV = 0;
+      }
+    } else {
+      sim.measX = rawMeas;
+      const rawV = (sim.measX - sim.measPrevX) / Math.max(0.015, dtCtrl);
+      const vAlpha = sim.visionProfile === "k230" ? 0.55 : 0.30;
+      sim.estV = vAlpha * rawV + (1 - vAlpha) * sim.estV;
+    }
     sim.measPrevX = sim.measX;
-    const vAlpha = sim.visionProfile === "k230" ? 0.55 : 0.30;
-    sim.estV = vAlpha * rawV + (1 - vAlpha) * sim.estV;
     const rawA = Math.max(-50, Math.min(50, (sim.estV - sim.prevEstV) / Math.max(0.015, dtCtrl)));
     sim.prevEstV = sim.estV;
     sim.estA = 0.12 * rawA + 0.88 * sim.estA;
@@ -879,7 +919,7 @@
 
     if (sim.mode === "q6" && sim.phase === "LOCK_9F") {
       sim.lockSamples.push(sim.measX);
-      sim.motorTargetDeg = 0.0;
+      sim.motorTargetDeg = isV2 ? Math.max(-16.0, Math.min(16.0, -(sim.bowDegPerCm * sim.measX) / 0.14)) : 0.0;
       if (sim.lockSamples.length >= 9) {
         const sorted = [...sim.lockSamples].sort((a, b) => a - b);
         const trimmed = sorted.slice(2, 7);
@@ -903,7 +943,9 @@
         sim.targetCm = 5.0;
         const errP = Math.abs(sim.measX - 5.0);
         if (errP < sim.plusReachErr) sim.plusReachErr = errP;
-        if (sim.measX >= 4.4) {
+        const predPeak = sim.measX + Math.max(0, sim.estV) * 0.14 + (Math.max(0, sim.estV) ** 2) / (2 * 52.0);
+        const switchToMinus = isV2 ? (sim.measX >= 4.4 || (sim.measX >= 2.4 && predPeak >= 5.10)) : (sim.measX >= 4.4);
+        if (switchToMinus) {
           sim.plusReached = true;
           sim.phase = "TO_MINUS5";
           sim.targetCm = -5.0;
@@ -916,7 +958,7 @@
         const errM = Math.abs(sim.measX + 5.0);
         if (errM <= 0.85 && Math.abs(sim.estV) <= 2.4) {
           sim.holdTimer += dtCtrl;
-          if (sim.holdTimer >= 0.30) {
+          if (sim.holdTimer >= (isV2 ? 0.28 : 0.30)) {
             sim.taskDone = true;
             const within5 = sim.t <= 5.0;
             const plusOk = sim.plusReached && sim.plusReachErr <= 1.0;
@@ -941,38 +983,56 @@
 
     const posErr = sim.targetCm - sim.measX;
     const isDrivingHold = (sim.mode === "q4" || sim.mode === "q5" || sim.mode === "q6");
-    const kpEff = isDrivingHold ? sim.kp * 1.95 : sim.kp * 1.15;
-    const kvEff = isDrivingHold ? sim.kv * 1.65 : sim.kv * 1.15;
-    const maxSpd = (Math.abs(posErr) < 1.5 && Math.abs(sim.estV) < 2.0) ? 3.2 : 13.5;
+    // v2 局部平衡角前馈：按 7.14:1 四连杆换算为电机基准角，抵消切槽 PPR 管浅 U 形弯管
+    const bowFeedforwardMotorDeg = isV2 ? -(sim.bowDegPerCm * (isDrivingHold ? sim.targetCm : sim.measX)) / 0.14 : 0.0;
+    const kpEff = isDrivingHold ? sim.kp * (isV2 ? 2.10 : 1.95) : sim.kp * (isV2 ? 1.28 : 1.15);
+    const kvEff = isDrivingHold ? sim.kv * (isV2 ? 1.75 : 1.65) : sim.kv * (isV2 ? 1.25 : 1.15);
+    const maxSpd = (Math.abs(posErr) < 1.5 && Math.abs(sim.estV) < 2.0) ? 3.2 : (isV2 ? 11.5 : 13.5);
     const vRef = Math.max(-maxSpd, Math.min(maxSpd, kpEff * posErr));
     const vErr = vRef - sim.estV;
-    let cmdDeg = -(kvEff * vErr - 0.012 * sim.estA);
-    if (sim.mode === "q3" && sim.phase === "TO_PLUS5" && posErr > 1.4 && cmdDeg > 0) cmdDeg = 0;
-    if (Math.abs(vRef) > 0.15) cmdDeg -= 0.45 * Math.tanh(vRef / 0.8);
+    let netCmdDeg = -(kvEff * vErr - 0.012 * sim.estA);
+    if (sim.mode === "q3" && sim.phase === "TO_PLUS5" && posErr > 1.4 && netCmdDeg > 0) netCmdDeg = 0;
+    if (Math.abs(vRef) > 0.15) netCmdDeg -= 0.45 * Math.tanh(vRef / 0.8);
 
-    if (Math.abs(posErr) > 0.40 && Math.abs(sim.estV) < 1.2) {
+    // v2 静摩擦锁球：到达 -5cm 稳态圈内且低速，直接归到局部平衡角 theta_eq(x) 零漂移锁死
+    if (isV2 && sim.mode === "q3" && sim.phase !== "TO_PLUS5" && Math.abs(posErr) <= 0.55 && Math.abs(sim.estV) <= 1.2) {
+      netCmdDeg = 0;
+      sim.assistDeg = 0;
+    } else if (Math.abs(posErr) > 0.40 && Math.abs(sim.estV) < 1.2) {
       sim.assistDeg = Math.max(-4.5, Math.min(4.5, sim.assistDeg + (posErr > 0 ? -1 : 1) * 12.0 * dtCtrl));
     } else {
       sim.assistDeg *= Math.max(0, 1 - 8.0 * dtCtrl);
     }
-    cmdDeg += sim.assistDeg;
+    netCmdDeg += sim.assistDeg;
 
-    if (Math.abs(posErr) < 1.5 && Math.abs(sim.estV) < 1.2) {
+    if (isV2 && isDrivingHold) {
+      // v2 4x 抗积分反伤泄放
+      if ((-posErr) * sim.holdBiasDeg < 0) {
+        sim.holdBiasDeg *= Math.exp(-3.2 * dtCtrl);
+      } else if (Math.abs(posErr) > 0.12) {
+        sim.holdBiasDeg = Math.max(-3.0, Math.min(3.0, sim.holdBiasDeg + (-0.85 * posErr) * dtCtrl));
+      }
+    } else if (Math.abs(posErr) < 1.5 && Math.abs(sim.estV) < 1.2) {
       sim.holdBiasDeg = Math.max(-1.5, Math.min(1.5, sim.holdBiasDeg + (-0.30 * posErr) * dtCtrl));
     }
-    cmdDeg += sim.holdBiasDeg;
+    netCmdDeg += sim.holdBiasDeg;
     if (!isDrivingHold && Math.abs(posErr) < 2.0 && Math.abs(sim.estV) < 2.5) {
-      cmdDeg = Math.max(-4.5, Math.min(4.5, cmdDeg));
+      netCmdDeg = Math.max(-4.5, Math.min(4.5, netCmdDeg));
     }
-    cmdDeg = Math.max(-8.0, Math.min(12.0, cmdDeg));
-    const rateLimit = (Math.sign(posErr) !== Math.sign(sim.estV) && Math.abs(sim.estV) > 2.0) ? 78.0 : 52.0;
+    let cmdDeg = bowFeedforwardMotorDeg + netCmdDeg;
+    cmdDeg = isV2 ? Math.max(-16.0, Math.min(16.0, cmdDeg)) : Math.max(-8.0, Math.min(12.0, cmdDeg));
+    const rateLimit = isV2
+      ? ((Math.sign(posErr) !== Math.sign(sim.estV) && Math.abs(sim.estV) > 2.0) ? 90.0 : 60.0)
+      : ((Math.sign(posErr) !== Math.sign(sim.estV) && Math.abs(sim.estV) > 2.0) ? 78.0 : 52.0);
     const delta = Math.max(-rateLimit * dtCtrl, Math.min(rateLimit * dtCtrl, cmdDeg - sim.motorTargetDeg));
-    if (Math.abs(delta) > 0.06) sim.motorTargetDeg += delta;
+    if (Math.abs(delta) > (isV2 ? 0.09 : 0.06)) sim.motorTargetDeg += delta;
   }
 
   function stepPhysics(dt) {
     const subSteps = 4, h = dt / subSteps;
-    const visionPeriod = sim.visionProfile === "k230" ? 0.205 : (1.0 / 60.0);
+    const visionPeriod = sim.visionProfile === "k230"
+      ? 0.205
+      : (sim.visionProfile === "maix_v2" ? (1.0 / 30.0) : (1.0 / 60.0));
     sim.visionAccum += dt;
     if (sim.visionAccum >= visionPeriod) {
       const actualDt = sim.visionAccum;
@@ -996,7 +1056,9 @@
       sim.motorDeg += Math.max(-220 * h, Math.min(220 * h, mDiff));
       const kin = kinematics(sim.motorDeg);
       const gCmS2 = 981.0;
-      const aNet = -(5.0 / 7.0) * gCmS2 * Math.sin(kin.thetaRad) + sim.totalDisturbCmS2;
+      // 浅 U 形切槽 PPR 管等效局部斜率：两端轻微上翘使球向中心 0 cm 回溜
+      const bowThetaRad = (sim.bowDegPerCm * sim.xCm) * Math.PI / 180.0;
+      const aNet = -(5.0 / 7.0) * gCmS2 * Math.sin(kin.thetaRad + bowThetaRad) + sim.totalDisturbCmS2;
       const aStatic = (5.0 / 7.0) * gCmS2 * Math.sin(sim.stictionDeg * Math.PI / 180);
 
       if (Math.abs(sim.vCmS) < 0.12 && Math.abs(aNet) <= aStatic) {
@@ -1629,7 +1691,8 @@
     v1.font = "9.5px Consolas, monospace";
     v1.fillText(`x=${sim.measX >= 0 ? "+" : ""}${sim.measX.toFixed(2)}cm`, 6, 12);
     v1.fillText(`phi=${sim.motorDeg >= 0 ? "+" : ""}${sim.motorDeg.toFixed(1)} deg`, 6, 70);
-    document.getElementById("v1Tag").textContent = sim.mode === "q2" ? "CAR_ONLY" : "HOUGH OK";
+    document.getElementById("v1Tag").textContent =
+      sim.mode === "q2" ? "CAR_ONLY" : (sim.visionProfile === "maix_v2" ? "LAB 30Hz" : "HOUGH OK");
 
     drawPipeBase(v2, w, h);
     v2.fillStyle = "#ffffff";
@@ -1765,18 +1828,24 @@
     logLine(`触发抗干扰测试：施加瞬时惯性扰动 ${dir > 0 ? "+" : "-"}28 cm/s² (250 ms)`);
   });
 
-  document.getElementById("btnK230").addEventListener("click", () => {
-    sim.visionProfile = "k230";
-    document.getElementById("btnK230").classList.add("active");
-    document.getElementById("btnMaix").classList.remove("active");
-    resetSim();
-  });
-  document.getElementById("btnMaix").addEventListener("click", () => {
-    sim.visionProfile = "maix";
-    document.getElementById("btnMaix").classList.add("active");
-    document.getElementById("btnK230").classList.remove("active");
-    resetSim();
-  });
+  function setBowSlider(val) {
+    sim.bowDegPerCm = val;
+    document.getElementById("slBow").value = val.toFixed(2);
+    document.getElementById("valBow").textContent = `${val.toFixed(2)} °/cm`;
+  }
+
+  function applyVisionProfile(prof, doReset = true) {
+    sim.visionProfile = prof;
+    document.getElementById("btnK230").classList.toggle("active", prof === "k230");
+    document.getElementById("btnMaixV2").classList.toggle("active", prof === "maix_v2");
+    document.getElementById("btnMaix").classList.toggle("active", prof === "maix");
+    setBowSlider(prof === "maix_v2" ? 0.32 : 0.0);
+    if (doReset) resetSim();
+  }
+
+  document.getElementById("btnK230").addEventListener("click", () => applyVisionProfile("k230"));
+  document.getElementById("btnMaixV2").addEventListener("click", () => applyVisionProfile("maix_v2"));
+  document.getElementById("btnMaix").addEventListener("click", () => applyVisionProfile("maix"));
 
   const bindSlider = (id, labelId, fmt, cb) => {
     const el = document.getElementById(id), lb = document.getElementById(labelId);
@@ -1787,6 +1856,7 @@
   bindSlider("slKp", "valKp", v => v.toFixed(2), v => { sim.kp = v; });
   bindSlider("slKv", "valKv", v => v.toFixed(2), v => { sim.kv = v; });
   bindSlider("slStiction", "valStiction", v => `${v.toFixed(2)}°`, v => { sim.stictionDeg = v; });
+  bindSlider("slBow", "valBow", v => `${v.toFixed(2)} °/cm`, v => { sim.bowDegPerCm = v; updateBadges(); });
 
   const qs = new URLSearchParams(window.location.search);
   const qMode = qs.get("mode");
@@ -1796,6 +1866,10 @@
     modeBrief.textContent = MODE_BRIEFS[qMode] || "";
     document.getElementById("manualAngleWrap").style.display = sim.mode === "manual" ? "block" : "none";
     document.getElementById("initPosWrap").style.display = sim.mode === "q6" ? "block" : "none";
+  }
+  const qProfile = qs.get("profile");
+  if (qProfile && ["k230", "maix_v2", "maix"].includes(qProfile)) {
+    applyVisionProfile(qProfile, false);
   }
   const qCam = qs.get("cam");
   if (qCam && PRESETS[qCam]) applyCam(qCam);

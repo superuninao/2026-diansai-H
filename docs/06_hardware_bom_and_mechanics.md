@@ -60,7 +60,9 @@ $$\frac{\Delta \theta_{\text{管}}}{\Delta \phi_{\text{电机}}} \approx \frac{L
 
 ---
 
-## 4. 供电与共地隔离架构
+## 4. 供电与共地隔离架构（含引脚级直连图）
+
+![2026 电赛 H 题硬件引脚级直连接线与供电共地图](assets/wiring_pinout.svg)
 
 ```text
 12V 动力锂电池
@@ -69,10 +71,10 @@ $$\frac{\Delta \theta_{\text{管}}}{\Delta \phi_{\text{电机}}} \approx \frac{L
  └──► 独立稳压支路（5V/3.3V）──► 天猛星 MSPM0G3507 + 灰度传感器 + OLED
 
 独立 5V 供电（充电宝 / 独立 5V 3A DC-DC）
- ├──► 01Studio K230（主控视觉与摆杆控制板）
+ ├──► 01Studio K230 / MaixCAM2（主控视觉与摆杆控制板）
  └──► 01Studio K230（独立无线图传板）
 
-※ 硬要求：MSPM0、主控 K230、张大头 X42S 三方 GND 必须可靠星形共地
+※ 硬要求：MSPM0、主控视觉板、张大头 X42S 三方 GND 必须可靠星形共地
 ```
 
 ---

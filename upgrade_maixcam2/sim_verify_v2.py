@@ -380,9 +380,47 @@ def test_hold_suite():
     run_hold_sim(v2.TASK_ARBITRARY_LAP, -5.0)
 
 
+def test_v2_bringup_scripts():
+    import cv2
+    import numpy as np
+    import step1_motor_bench_v2 as s1
+    import step2_vision_calib_v2 as s2
+    import step3_host_uart_test_v2 as s3
+
+    # step1: motor polarity, pulse conversion & Emm_V5 frame check
+    assert s1.deg_to_pulses(2.0) == -176
+    cmd = s1.build_move_abs_cmd(-176, speed_rpm=20, accel=0)
+    assert cmd == bytes([0x01, 0xFD, 0x00, 0x00, 0x14, 0x00, 0, 0, 0, 176, 0x01, 0x00, 0x6B])
+    assert s1.build_stop_cmd() == bytes([0x01, 0xFE, 0x98, 0x00, 0x6B])
+
+    # step2: LAB calib tracker on synthetic steel ball at 0 cm (327 px)
+    img = np.zeros((s2.IMG_H, s2.IMG_W, 3), dtype=np.uint8)
+    img[:, :] = (32, 118, 62)
+    cv2.circle(img, (327, 274), 9, (125, 127, 128), -1)
+    cv2.circle(img, (325, 272), 3, (242, 244, 245), -1)
+    tr = s2.CalibBallTracker()
+    valid, px, cy, radius, metal = tr.detect_rgb(img)
+    assert valid and abs(px - 327.0) <= 1.0 and abs(s2.px_to_cm(px)) <= 0.1
+
+    # step3: UART4 handshake probe (START(6) -> CAPTURE_TARGET -> TO_CENTER after 300ms -> STOP)
+    probe = s3.UartHandshakeProbe()
+    evs = probe.handle_bytes(s3.make_frame(s3.TYPE_START_TASK, 6), 1000)
+    assert len(evs) == 1 and "START_TASK,TASK:6" in evs[0]
+    assert probe.state == s3.STATE_CAPTURE_TARGET
+    hb1 = probe.tick_status_frame(1100)
+    assert hb1[3] == s3.STATE_CAPTURE_TARGET
+    hb2 = probe.tick_status_frame(1350)
+    assert hb2[3] == s3.STATE_TO_CENTER and hb2[4] == 1
+    evs_stop = probe.handle_bytes(s3.make_frame(s3.TYPE_STOP), 1500)
+    assert len(evs_stop) == 1 and "PARSED STOP" in evs_stop[0]
+    assert probe.state == s3.STATE_ABORTED
+    print("[PASS] v2 single-file bringup scripts (step1/step2/step3) verified.")
+
+
 if __name__ == "__main__":
     test_protocol_motor_and_commands()
     test_lab_ball_tracker()
+    test_v2_bringup_scripts()
     test_q3_stress_suite()
     test_hold_suite()
     print("ALL MAIXCAM2 V2 SIMULATION & OFFLINE CHECKS PASSED!")

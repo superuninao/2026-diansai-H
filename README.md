@@ -52,15 +52,18 @@
 │       └── calibration/               #     01~07K 分步视觉标定、X42S 探针与串口测试
 ├── upgrade_maixcam2/                  # 【MaixCAM2 升级与二次复刻 v2（已实机 Q3 3/3 PASS）】
 │   ├── main_maixcam2_v2.py            #   ★ v2 单文件参考版（LAB find_blobs + 4帧OLS + 0.32°/cm弯管前馈 + ACCEL=0/RPM=20）
+│   ├── step1_motor_bench_v2.py        #   v2 第 1 步台架：验证电机极性、每度脉冲与 ACCEL=0/RPM=20 顺滑度（单文件）
+│   ├── step2_vision_calib_v2.py       #   v2 第 2 步标定：30 FPS LAB 识别预览、EXPECTED_Y 与三点标定（单文件）
+│   ├── step3_host_uart_test_v2.py     #   v2 第 3 步联调：UART4 ↔ MSPM0 8 字节协议双向通信探针（单文件）
 │   ├── sim_verify_v2.py               #   v2 非线性物理仿真与单测（粘滑摩擦/弯管/Q3 5工况/Q4~Q6 15s行车扰动）
 │   ├── main_maixcam2.py               #   v1 60 FPS OpenCV 霍夫圆直接移植版
-│   ├── 01_calibrate_maixcam2.py       #   MaixCAM2 交互标定工具
+│   ├── 01_calibrate_maixcam2.py       #   v1 交互标定工具
 │   └── test_offline_logic.py          #   v1 PC 离线逻辑单测（协议 + 观测器 + 状态机 + OpenCV）
 ├── tools/                             # 【要求 1：无线图传与场外录屏】
 │   ├── wireless_video/                #   K230 1280×720 H.264 RTSP 发送端 + PowerShell 录制
 │   └── web_record/                    #   Node.js + FFmpeg 浏览器按题录制与自动校验台
 ├── simulation/                        # 【3D 交互式运动学/PID 仿真台 + 钢球视觉检测 V1/V2】
-│   ├── interactive_3d_sim.html        #   ★ 零外部依赖浏览器 3D 机构联动 & 26h.py 闭环控制仿真台
+│   ├── interactive_3d_sim.html        #   ★ 零外部依赖浏览器 3D 机构联动 & 26h.py / Maix v2 闭环仿真台
 │   └── steel_ball_detector_v2.py      #   桌面 OpenCV 钢球检测器 V1/V2 与对比测试
 └── docs/                              # 【01~06 顺序编排的唯一权威文档】
     ├── 01_problem_spec.pdf            #   2026 电赛 H 题官方原版赛题（4 页含矢量图）
@@ -83,10 +86,10 @@
 | **要求 3（静止 `O→+5→-5 cm`）** | K230 + X42S 实机通过：总耗时 **4.674 s**（≤5 s），`+5 cm` 误差 **0.90 cm**，`-5 cm` 终位误差 **0.27 cm**（≤1 cm），`PASS:1` | [`docs/records/Q3_PASS_20260801.md`](docs/records/Q3_PASS_20260801.md) |
 | **要求 4 / 5 / 6（全车联调）** | MSPM0 `task_q4~q6` 与 K230 `26h.py`（`ITER=2`，任务 6 锁点优化为 9 帧 `~1.9 s`、结束平滑回中）实机打通，获 **省一等奖** | [`firmware/k230_vision/26h.py`](firmware/k230_vision/26h.py) |
 | **MaixCAM2 二次复刻 v2** | 实机 **第 3 题连续 3/3 PASS**（耗时 **`3.35~3.91 s`**、`0` 点动、零漂移；30 FPS LAB + 4 帧 OLS + `0.32 °/cm` 弯管前馈 + `ACCEL=0/RPM=20`）；v1/v2 均通过 PC 离线单测与非线性物理仿真 | [`upgrade_maixcam2/README.md`](upgrade_maixcam2/README.md) · [`MAIXCAM2_V2_Q3_PASS_HANDOFF.md`](docs/records/MAIXCAM2_V2_Q3_PASS_HANDOFF.md) |
-| **3D 参数化 CAD 与闭环仿真** | 提供 1:1 整车 `.STEP` 装配（63 实体、OpenCASCADE 0 干涉）与零依赖浏览器 3D 四连杆 + `26h.py` 闭环仿真台 | [`cad/README.md`](cad/README.md) · [`simulation/interactive_3d_sim.html`](simulation/interactive_3d_sim.html) |
+| **3D 参数化 CAD 与闭环仿真** | 提供 1:1 整车 `.STEP` 装配（63 实体、OpenCASCADE 0 干涉）与零依赖浏览器 3D 四连杆 + `26h.py` / `Maix v2` 闭环仿真台 | [`cad/README.md`](cad/README.md) · [`simulation/interactive_3d_sim.html`](simulation/interactive_3d_sim.html) |
 
 ### 整车 3D 数字孪生仿真与四连杆闭环预览
-> **在线直接体验**：👉 **[https://superuninao.github.io/2026-diansai-H/](https://superuninao.github.io/2026-diansai-H/)**（无需下载，电脑浏览器打开即可 3D 拖拽观察 **要求 1~6 全场景**、**精确四连杆联动** 与 **双 K230 实机双屏**）；离线版见 [`simulation/interactive_3d_sim.html`](simulation/interactive_3d_sim.html)，1:1 工程 `.STEP` 装配见 [`cad/26h_vehicle_assembly.step`](cad/26h_vehicle_assembly.step)。
+> **在线直接体验**：👉 **[https://superuninao.github.io/2026-diansai-H/](https://superuninao.github.io/2026-diansai-H/)**（无需下载，电脑浏览器打开即可 3D 拖拽观察 **要求 1~6 全场景**、**精确四连杆联动** 与 **K230 5Hz / Maix v2 30Hz 弯管前馈 / Maix v1 60Hz 对比**）；离线版见 [`simulation/interactive_3d_sim.html`](simulation/interactive_3d_sim.html)，1:1 工程 `.STEP` 装配见 [`cad/26h_vehicle_assembly.step`](cad/26h_vehicle_assembly.step)。
 
 ![2026 电赛 H 题交互式 3D 机构运动学与滚球闭环控制仿真台](docs/assets/sim_3d_preview.png)
 
@@ -94,8 +97,10 @@
 
 ## 4. 硬件接线与 8 字节串口协议速查
 
-### 4.1 正式获奖版接线（MSPM0G3507 + CanMV K230 + Emm_V5）
+### 4.1 正式获奖版接线（MSPM0G3507 + CanMV K230 + Emm_V5）与 MaixCAM2 v2 对照
 > **供电铁律**：视觉板与电机严禁共用脆弱稳压支路（视觉板需独立 5V/2A~3A 稳压）；**MSPM0、K230、Emm_V5 三方必须可靠共地**；两路 UART 禁止并线。
+
+![2026 电赛 H 题硬件引脚级直连接线与供电共地图](docs/assets/wiring_pinout.svg)
 
 | 通信链路 | 端 A 引脚 | 端 B 引脚 | 串口/电平参数 | 说明 |
 |---|---|---|---|---|
