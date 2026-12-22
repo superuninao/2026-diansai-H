@@ -1,7 +1,7 @@
-# 2026-diansai-H (NUEDC 2026 Problem H — Provincial First Prize)
+# 2026-diansai-H — 2026电赛H题 / 26年电赛H题 (NUEDC 2026 TI Cup Problem H · Provincial First Prize)
 
-> Complete open-source dual-MCU hardware/software repository for the 2026 National Undergraduate Electronics Design Contest (NUEDC) Problem H: Vehicle-Mounted Balancing Rolling-Ball Motion Control System.
-> Architecture: TI MSPM0G3507 chassis controller (line following, encoders, task scheduling) <-> 8-byte XOR UART <-> CanMV K230 vision & cascaded ball-beam controller <-> UART1 direct drive <-> ZhangDaTou X42S V2.0B (Emm_V5) closed-loop stepper motor; plus standalone K230 wireless RTSP streaming and MaixCAM2 60 FPS upgrade path.
+> Complete open-source dual-MCU hardware/software repository for the 2026 National Undergraduate Electronics Design Contest (NUEDC / TI杯 26H) Problem H: Vehicle-Mounted Balancing Rolling-Ball Motion Control System (车载平衡滚球运动控制系统).
+> Architecture: TI MSPM0G3507 chassis controller (line following, encoders, task scheduling) <-> 8-byte XOR UART <-> CanMV K230 vision & cascaded ball-beam controller (or MaixCAM2 v2 30 FPS LAB + 4-frame OLS + 0.32 deg/cm U-bow pipe feedforward, real-hardware Q3 3/3 PASS) <-> UART direct drive <-> ZhangDaTou X42S V2.0B (Emm_V5) closed-loop stepper motor; plus standalone K230 wireless RTSP streaming, 1:1 STEP CAD, and live 3D interactive simulator.
 
 ## Agent & Overview Entrypoints
 

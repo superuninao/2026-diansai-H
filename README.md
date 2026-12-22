@@ -1,4 +1,4 @@
-# 2026 全国大学生电子设计竞赛 H 题（26H / 26电赛H）：车载平衡滚球运动控制系统
+# 2026电赛H题 / 26年电赛H题（TI杯 26H）：车载平衡滚球运动控制系统开源工程
 
 [![CI](https://github.com/superuninao/2026-diansai-H/actions/workflows/ci.yml/badge.svg)](https://github.com/superuninao/2026-diansai-H/actions/workflows/ci.yml)
 [![Live 3D Sim](https://img.shields.io/badge/3D%20%E4%BA%A4%E4%BA%92%E4%BB%BF%E7%9C%9F-%E5%9C%A8%E7%BA%BF%E4%BD%93%E9%AA%8C-1b4fd8.svg)](https://superuninao.github.io/2026-diansai-H/)
@@ -6,8 +6,8 @@
 [![Award](https://img.shields.io/badge/2026%20NUEDC%20Problem%20H-%E7%9C%81%E4%B8%80%E7%AD%89%E5%A5%96-brightgreen.svg)](docs/01_problem_spec.pdf)
 [![AI Agent Ready](https://img.shields.io/badge/AI%20Agent-AGENTS.md%20%7C%20llms.txt-purple.svg)](AGENTS.md)
 
-> **NUEDC 2026 Problem H — Vehicle-Mounted Balancing Rolling-Ball Motion Control System**  
-> **完整开源双端软硬件工程**：`TI MSPM0G3507`（轮趣三轮底盘）+ `01Studio CanMV K230` 省一实机视觉/摆杆闭环 + `张大头 X42S V2.0B / Emm_V5` 闭环步进控制 + `MaixCAM2` 60 FPS 升级方案 + 无线图传网页录屏控制台 + 防翻车复刻手册。
+> **2026 全国大学生电子设计竞赛（TI杯）H 题 · 26年H题 / 26电赛H · NUEDC 2026 Problem H (Vehicle-Mounted Balancing Rolling-Ball Motion Control System)**  
+> **完整开源双端软硬件工程（省一等奖）**：`TI MSPM0G3507`（轮趣三轮循迹底盘）+ `01Studio CanMV K230` 省一实机视觉/摆杆闭环 + `Sipeed MaixCAM2 v2`（实机第 3 题连续 3/3 PASS）升级方案 + `张大头 X42S V2.0B / Emm_V5` 闭环步进控制 + 1:1 STEP 3D CAD + 无线图传网页录屏控制台 + 防翻车复刻手册。
 >
 > **🤖 使用 AI Agent（Codex / Cursor / Antigravity 等）阅读或二次开发本仓库？** 请直接让 Agent 先读 [`AGENTS.md`](AGENTS.md)（完整操作约束、硬件铁律与排障 SOP）或 [`llms.txt`](llms.txt)（仓库索引）。
 
@@ -15,7 +15,7 @@
 
 ## 1. 项目简介与架构设计
 
-2026 电赛 H 题要求在 `35 cm × 25 cm` 循迹小车上搭载一套 `25 cm` 长的 4 分 PPR 凹槽摆杆与 `1 cm` 钢球控制装置，实现**要求 1（车载无线图传录像）**、**要求 2（跑圈停 A）**、**要求 3（静止 `O → +5 cm → -5 cm` ≤5 s，误差 ≤1 cm）** 及 **要求 4/5/6（带车巡线稳中与任意点保持）**。
+2026电赛H题（26年全国大学生电子设计竞赛 TI 杯 H 题）要求在 `35 cm × 25 cm` 循迹小车上搭载一套 `25 cm` 长的 4 分 PPR 凹槽摆杆与 `1 cm` 钢球控制装置，实现**要求 1（车载无线图传录像）**、**要求 2（跑圈停 A）**、**要求 3（静止 `O → +5 cm → -5 cm` ≤5 s，误差 ≤1 cm）** 及 **要求 4/5/6（带车巡线稳中与任意点保持）**。
 
 本系统采用严格解耦的双主控架构——**底盘巡线/里程/计时在 MSPM0，视觉测距与级联摆杆闭环在视觉板，无线图传独立运行不进入控制回路**：
 
