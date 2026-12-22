@@ -38,8 +38,11 @@ jobs:
           print(f'py_compile OK: {checked} files')
           "
 
-      - name: Run MaixCAM2 offline protocol & vision unit tests
+      - name: Run MaixCAM2 v1 offline protocol & vision unit tests
         run: python upgrade_maixcam2/test_offline_logic.py
+
+      - name: Run MaixCAM2 v2 nonlinear physics simulation & offline checks
+        run: python upgrade_maixcam2/sim_verify_v2.py
 
       - name: Verify simulation unittest discovery
         run: python -m unittest discover -s simulation -v

@@ -1,11 +1,16 @@
-> **⚠️ 与源码串口映射核对（接线前必看）**：
-> - 本手册第 2.2 节针对已有旧车线束写了“不拆线快切”方案（`UART2 B0/B1` 接电机、`UART4 A21/A22` 接 MSPM0）；
-> - 本仓库参考移植代码 [`upgrade_maixcam2/main_maixcam2.py`](../upgrade_maixcam2/main_maixcam2.py) 第 207~211 行默认配置为 **`UART4 (A21/A22 -> /dev/ttyS4)` 接电机、`UART2 (B0/B1 -> /dev/ttyS2)` 接 MSPM0**。
-> - 实际部署时只需保证 **代码里 `MOTOR_UART_DEV` / `HOST_UART_DEV` 与你的物理接线一致**（对调两行即可）。
+> **✅ 二次复刻实机验收更新（v2 已实现第 3 题连续 3/3 PASS）**：
+> - 按本手册思路推进的 **MaixCAM2 v2 重构方案** 已在真实硬件上实现第 3 题 **连续 3/3 PASS**（耗时 `3.35~3.91 s`、`0` 次点动、停稳零漂移，完整实测归档见 [`docs/records/MAIXCAM2_V2_Q3_PASS_HANDOFF.md`](records/MAIXCAM2_V2_Q3_PASS_HANDOFF.md)）。
+> - 本仓库 `upgrade_maixcam2/` 现同步提供两套参考实现（接线前请核对默认串口）：
+>   1. **推荐 · v2 重构参考版 [`upgrade_maixcam2/main_maixcam2_v2.py`](../upgrade_maixcam2/main_maixcam2_v2.py)**（100% 单文件零本地依赖 + 延迟导入 `maix`）：默认 **`UART2 (B0/B1 -> /dev/ttyS2)` 接电机、`UART4 (A21/A22 -> /dev/ttyS4)` 接 MSPM0**（与本手册第 2.2 节完全一致）；内置 **LAB `find_blobs` (30 FPS) + 4 帧最小二乘测速 + `0.32 °/cm` 切槽 PPR 管浅 U 形弯管前馈 + `ACCEL=0, RPM=20` 软件斜率限幅**，并配非线性物理仿真 [`upgrade_maixcam2/sim_verify_v2.py`](../upgrade_maixcam2/sim_verify_v2.py)。
+>   2. **v1 60 FPS OpenCV 移植版 [`upgrade_maixcam2/main_maixcam2.py`](../upgrade_maixcam2/main_maixcam2.py)**（第 207~211 行默认 `UART4` 接电机、`UART2` 接 MSPM0，如沿用本手册接线对调两行即可）。
+> - **v2 实机复刻补充的 3 项关键物理发现**（对所有复刻者均适用）：
+>   1. **切槽 PPR 管浅 U 形弯管效应**：纵向开槽释放内应力会使两端轻微上翘（实测约 `0.32 °/cm`，在 `-5 cm` 处真正局部水平角约 `-1.6°` 而非 `0°`），必须加入局部平衡角前馈 $\theta_{\text{eq}}(x) = k_{\text{bow}} \cdot x + \text{local\_bias}$ 才能在 `-5 cm` 零漂移锁死；
+>   2. **30 FPS 流式控制下 `ACCEL=0, RPM=20` 替代驱动器慢斜坡**：实机证实关闭 Emm_V5 内部慢斜坡并在软件层做 `60/90°/s` 斜率限幅 + `8 pulse` 死区最顺滑、彻底根除 `~8°/s` 换向迟滞；
+>   3. **取消位置死区 + 4 帧滑窗最小二乘测速**：将速度和位置等效延迟从 `~150 ms` 压到 `~50 ms`，急停无振铃；另注意 MaixVision IDE 运行仅上传当前单文件，故上板主程序推荐单文件自包含。
 
 # 2026 电赛 H 题（MaixCAM2 版）防翻车复刻与自动调参完整手册
 
-> **文档定位**：本手册不是代码库，而是写给 **复刻队员 + 弱模型 Coding Agent + `maixpy` 真机闭环 Skill** 的标准化工程规范与调参 SOP。
+> **文档定位**：本手册是写给 **复刻队员 + Coding Agent + `maixpy` 真机闭环 Skill** 的标准化工程规范与调参 SOP（v2 实机 3/3 PASS 完整复盘与现场调参速查表详见 [`docs/records/MAIXCAM2_V2_Q3_PASS_HANDOFF.md`](records/MAIXCAM2_V2_Q3_PASS_HANDOFF.md)）。
 > **核心策略**：**底层快切（保留已跑通的 LAB 视觉、标定与电机接线）+ 控制层彻底清零重构（甩掉 V50 的 25 个互殴补丁）**，告别“黑屏盲调 + 古法手摆球”，建立「**亮屏可视 → 数据摸底 → 自动回中 → 自动轮测第 3 问满分 → 辐射第 4/5/6 问**」的高稳定闭环。
 
 ---
