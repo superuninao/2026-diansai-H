@@ -9,6 +9,7 @@
 | [`26h_vehicle_assembly.step`](26h_vehicle_assembly.step) | ISO-10303 `.STEP` 多色装配体（63 个命名实体，XCAF 保留颜色），已通过 OpenCASCADE 全项体检 |
 | [`build_26h_vehicle_cad.py`](build_26h_vehicle_cad.py) | 唯一源码（Build123d 参数化建模脚本，内置四连杆闭合与行程范围断言） |
 | [`26h_vehicle_assembly_views.png`](26h_vehicle_assembly_views.png) | 正视 / 侧视 / 俯视 / 等轴测四视图工程预览 |
+| [`blender/`](blender/README.md) | **可选附件**：Blender 4.0 实车外观精模（`.blend` + `bpy` 脚本 + Cycles 影棚渲染图，不影响原 `.step` 工程文件） |
 
 ## 2. 实机精确尺寸与四连杆几何验证
 
