@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%2316a34a'/><circle cx='16' cy='16' r='8' fill='%23f8fafc'/></svg>" />
+  <title>2026 电赛 H 题省一实车 — 3D 交互预览（Blender 精模）</title>
+  <style>
+    :root {
+      --bg: #eef1f5;
+      --panel: rgba(255, 255, 255, 0.88);
+      --border: rgba(15, 23, 42, 0.12);
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.12);
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.10);
+    }
+    body.dark {
+      --bg: #0f141e;
+      --panel: rgba(18, 24, 38, 0.86);
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.16);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg); color: var(--text);
+      -webkit-user-select: none; user-select: none;
+    }
+    #glcanvas {
+      display: block; width: 100%; height: 100%; touch-action: none; cursor: grab;
+    }
+    #glcanvas:active { cursor: grabbing; }
+
+    /* Top Title Bar */
+    .topbar {
+      position: fixed; top: 14px; left: 14px; right: 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      pointer-events: none; z-index: 20;
+    }
+    .brand {
+      pointer-events: auto;
+      background: var(--panel); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 8px 14px; box-shadow: var(--shadow);
+      display: flex; align-items: center; gap: 10px; max-width: 100%;
+    }
+    .brand-dot {
+      width: 10px; height: 10px; border-radius: 50%; background: #16a34a;
+      box-shadow: 0 0 8px rgba(22, 163, 74, 0.6); flex-shrink: 0;
+    }
+    .brand h1 { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.25; }
+    .brand p { margin: 2px 0 0; font-size: 11px; color: var(--muted); }
+
+    .top-actions {
+      pointer-events: auto; display: flex; gap: 8px; flex-shrink: 0;
+    }
+    .icon-btn {
+      background: var(--panel); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border); color: var(--text);
+      border-radius: 10px; padding: 8px 12px; font-size: 12px; font-weight: 600;
+      cursor: pointer; box-shadow: var(--shadow); transition: all 0.15s ease;
+    }
+    .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .icon-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    /* Right Control Drawer */
+    .panel {
+      position: fixed; top: 74px; right: 14px; width: 256px; max-height: calc(100vh - 140px);
+      overflow-y: auto; z-index: 20;
+      background: var(--panel); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px 14px; box-shadow: var(--shadow);
+      display: flex; flex-direction: column; gap: 12px;
+      transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+    .panel.collapsed {
+      transform: translateX(calc(100% + 24px)); opacity: 0; pointer-events: none;
+    }
+    .sec-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+      color: var(--muted); margin: 0 0 6px;
+    }
+    .view-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    }
+    .pill-btn {
+      background: transparent; border: 1px solid var(--border); color: var(--text);
+      border-radius: 8px; padding: 6px 4px; font-size: 12px; font-weight: 500;
+      cursor: pointer; transition: all 0.14s ease; text-align: center;
+    }
+    .pill-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .pill-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .layer-list { display: flex; flex-direction: column; gap: 5px; }
+    .layer-row {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; padding: 5px 8px; border-radius: 8px;
+      border: 1px solid var(--border); cursor: pointer;
+    }
+    .layer-row:hover { border-color: var(--accent); }
+    .layer-left { display: flex; align-items: center; gap: 7px; }
+    .swatch { width: 9px; height: 9px; border-radius: 3px; flex-shrink: 0; }
+    .layer-row input { accent-color: var(--accent); cursor: pointer; margin: 0; }
+
+    .slider-wrap { display: flex; flex-direction: column; gap: 5px; }
+    .slider-head {
+      display: flex; justify-content: space-between; font-size: 12px;
+    }
+    .slider-head span:last-child { font-family: ui-monospace, monospace; font-weight: 700; color: var(--accent); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+    /* Bottom Hint Bar */
+    .hintbar {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      background: var(--panel); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 999px;
+      padding: 6px 14px; font-size: 12px; color: var(--muted);
+      box-shadow: var(--shadow); z-index: 15; white-space: nowrap;
+      max-width: calc(100vw - 28px); overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* Loading / Local File Fallback Overlay */
+    #overlay {
+      position: fixed; inset: 0; z-index: 50;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(15, 23, 42, 0.35); backdrop-filter: blur(6px);
+      padding: 20px;
+    }
+    #overlay.hidden { display: none; }
+    .modal {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      padding: 22px 24px; max-width: 420px; width: 100%; text-align: center;
+      box-shadow: var(--shadow);
+    }
+    .modal h2 { margin: 0 0 8px; font-size: 16px; }
+    .modal p { margin: 0 0 14px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+    .spinner {
+      width: 34px; height: 34px; border-radius: 50%;
+      border: 3px solid var(--border); border-top-color: var(--accent);
+      margin: 0 auto 12px; animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .file-btn {
+      display: inline-block; background: var(--accent); color: #fff;
+      padding: 9px 18px; border-radius: 10px; font-size: 13px; font-weight: 600;
+      cursor: pointer; border: none;
+    }
+
+    @media (max-width: 640px) {
+      .brand p { display: none; }
+      .panel { width: 224px; top: 64px; }
+      .hintbar { font-size: 11px; padding: 5px 12px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="glcanvas"></canvas>
+
+  <div class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <div>
+        <h1>2026 电赛 H 题省一实车 · 3D 精模</h1>
+        <p>Blender 4.0 参数化建模 · 零外部依赖 WebGL2 交互预览</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="btnAuto" class="icon-btn" title="自动旋转">旋转</button>
+      <button id="btnTheme" class="icon-btn" title="切换浅色/深色影棚">暗棚</button>
+      <button id="btnPanel" class="icon-btn active" title="展开/收起面板">控制</button>
+    </div>
+  </div>
+
+  <aside id="panel" class="panel">
+    <div>
+      <div class="sec-title">预设视角</div>
+      <div class="view-grid">
+        <button class="pill-btn active" data-view="hero">英雄 3/4</button>
+        <button class="pill-btn" data-view="linkage">四连杆</button>
+        <button class="pill-btn" data-view="rear">后侧双屏</button>
+        <button class="pill-btn" data-view="front">正视</button>
+        <button class="pill-btn" data-view="side">侧视</button>
+        <button class="pill-btn" data-view="top">俯视</button>
+      </div>
+    </div>
+
+    <div class="slider-wrap">
+      <div class="slider-head">
+        <span class="sec-title" style="margin:0">爆炸拆解视图</span>
+        <span id="explodeVal">0%</span>
+      </div>
+      <input id="explodeSlider" type="range" min="0" max="100" value="0" />
+    </div>
+
+    <div>
+      <div class="sec-title">部件图层显示</div>
+      <div class="layer-list">
+        <label class="layer-row">
+          <span class="layer-left"><span class="swatch" style="background:#334155"></span>底盘与驱动轮</span>
+          <input type="checkbox" data-layer="chassis" checked />
+        </label>
+        <label class="layer-row">
+          <span class="layer-left"><span class="swatch" style="background:#64748b"></span>X42S 步进与四连杆</span>
+          <input type="checkbox" data-layer="linkage" checked />
+        </label>
+        <label class="layer-row">
+          <span class="layer-left"><span class="swatch" style="background:#16a34a"></span>PPR 摆杆与刻度尺</span>
+          <input type="checkbox" data-layer="beam" checked />
+        </label>
+        <label class="layer-row">
+          <span class="layer-left"><span class="swatch" style="background:#2563eb"></span>核心电控与线束</span>
+          <input type="checkbox" data-layer="electronics" checked />
+        </label>
+        <label class="layer-row">
+          <span class="layer-left"><span class="swatch" style="background:#06b6d4"></span>双 K230 视觉龙门架</span>
+          <input type="checkbox" data-layer="gantry" checked />
+        </label>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:6px;">
+      <button id="btnWire" class="pill-btn" style="flex:1">线框模式</button>
+      <button id="btnReset" class="pill-btn" style="flex:1">重置视角</button>
+    </div>
+    <div id="stats" style="font-size:11px; color:var(--muted); text-align:center;">正在加载模型...</div>
+  </aside>
+
+  <div class="hintbar">左键 / 单指拖动旋转 · 右键 / 双指平移 · 滚轮 / 捏合缩放 · 双击重置</div>
+
+  <div id="overlay">
+    <div class="modal" id="modalBox">
+      <div class="spinner" id="spinner"></div>
+      <h2 id="modalTitle">正在加载 26H 3D 精模...</h2>
+      <p id="modalDesc">正在读取 <code>26h_vehicle_remodel.glb</code>（2.0 MB），首次加载仅需 1~2 秒。</p>
+      <div id="filePickerWrap" style="display:none;">
+        <label class="file-btn">
+          选择本地 26h_vehicle_remodel.glb
+          <input id="fileInput" type="file" accept=".glb" style="display:none" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ==========================================================================
+  // 1. Minimal 3D Math (Column-major mat4, vec3, quat)
+  // ==========================================================================
+  const M4 = {
+    identity() {
+      const m = new Float32Array(16);
+      m[0] = m[5] = m[10] = m[15] = 1;
+      return m;
+    },
+    mul(a, b) {
+      const out = new Float32Array(16);
+      for (let c = 0; c < 4; c++) {
+        for (let r = 0; r < 4; r++) {
+          out[c * 4 + r] =
+            a[0 * 4 + r] * b[c * 4 + 0] +
+            a[1 * 4 + r] * b[c * 4 + 1] +
+            a[2 * 4 + r] * b[c * 4 + 2] +
+            a[3 * 4 + r] * b[c * 4 + 3];
+        }
+      }
+      return out;
+    },
+    fromTRS(t, q, s) {
+      const x = q[0], y = q[1], z = q[2], w = q[3];
+      const x2 = x + x, y2 = y + y, z2 = z + z;
+      const xx = x * x2, xy = x * y2, xz = x * z2;
+      const yy = y * y2, yz = y * z2, zz = z * z2;
+      const wx = w * x2, wy = w * y2, wz = w * z2;
+      const sx = s[0], sy = s[1], sz = s[2];
+      const m = new Float32Array(16);
+      m[0] = (1 - (yy + zz)) * sx;
+      m[1] = (xy + wz) * sx;
+      m[2] = (xz - wy) * sx;
+      m[3] = 0;
+      m[4] = (xy - wz) * sy;
+      m[5] = (1 - (xx + zz)) * sy;
+      m[6] = (yz + wx) * sy;
+      m[7] = 0;
+      m[8] = (xz + wy) * sz;
+      m[9] = (yz - wx) * sz;
+      m[10] = (1 - (xx + yy)) * sz;
+      m[11] = 0;
+      m[12] = t[0];
+      m[13] = t[1];
+      m[14] = t[2];
+      m[15] = 1;
+      return m;
+    },
+    translate(m, dx, dy, dz) {
+      const out = new Float32Array(m);
+      out[12] += dx; out[13] += dy; out[14] += dz;
+      return out;
+    },
+    perspective(fovRad, aspect, near, far) {
+      const f = 1.0 / Math.tan(fovRad / 2);
+      const nf = 1.0 / (near - far);
+      const m = new Float32Array(16);
+      m[0] = f / aspect;
+      m[5] = f;
+      m[10] = (far + near) * nf;
+      m[11] = -1;
+      m[14] = 2 * far * near * nf;
+      return m;
+    },
+    lookAt(eye, target, up) {
+      let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+      let len = Math.hypot(zx, zy, zz) || 1;
+      zx /= len; zy /= len; zz /= len;
+
+      let xx = up[1] * zz - up[2] * zy;
+      let xy = up[2] * zx - up[0] * zz;
+      let xz = up[0] * zy - up[1] * zx;
+      len = Math.hypot(xx, xy, xz) || 1;
+      xx /= len; xy /= len; xz /= len;
+
+      const yx = zy * xz - zz * xy;
+      const yy = zz * xx - zx * xz;
+      const yz = zx * xy - zy * xx;
+
+      const m = new Float32Array(16);
+      m[0] = xx; m[1] = yx; m[2] = zx; m[3] = 0;
+      m[4] = xy; m[5] = yy; m[6] = zy; m[7] = 0;
+      m[8] = xz; m[9] = yz; m[10] = zz; m[11] = 0;
+      m[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+      m[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+      m[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+      m[15] = 1;
+      return m;
+    },
+    normalMat3(m) {
+      // Upper 3x3 inverse transpose (for rigid TRS matrices with uniform scale, upper 3x3 suffices)
+      const a00 = m[0], a01 = m[1], a02 = m[2];
+      const a10 = m[4], a11 = m[5], a12 = m[6];
+      const a20 = m[8], a21 = m[9], a22 = m[10];
+      const b01 = a22 * a11 - a12 * a21;
+      const b11 = -a22 * a10 + a12 * a20;
+      const b21 = a21 * a10 - a11 * a20;
+      let det = a00 * b01 + a01 * b11 + a02 * b21;
+      if (Math.abs(det) < 1e-8) return new Float32Array([1,0,0, 0,1,0, 0,0,1]);
+      det = 1.0 / det;
+      return new Float32Array([
+        b01 * det,
+        (-a22 * a01 + a02 * a21) * det,
+        (a12 * a01 - a02 * a11) * det,
+        b11 * det,
+        (a22 * a00 - a02 * a20) * det,
+        (-a12 * a00 + a02 * a10) * det,
+        b21 * det,
+        (-a21 * a00 + a01 * a20) * det,
+        (a11 * a00 - a01 * a10) * det,
+      ]);
+    },
+  };
+
+  // ==========================================================================
+  // 2. Layer Classification & Exploded-View Offsets (glTF Y-up meters!)
+  // ==========================================================================
+  function classifyLayer(name) {
+    if (!name) return 'chassis';
+    if (name.startsWith('Gantry') || name.startsWith('K230')) return 'gantry';
+    if (
+      name.startsWith('PPR') || name.startsWith('Chrome') ||
+      name.startsWith('FrontPipeCap') || name.startsWith('RearPost') ||
+      name.startsWith('RearFlange') || name.startsWith('RearHinge') ||
+      name.startsWith('HingeScrew')
+    ) return 'beam';
+    if (
+      name.startsWith('Stepper') || name.startsWith('BracketMount') ||
+      name.startsWith('X42S') || name.startsWith('FlangeCoupler') ||
+      name.startsWith('MotorShaft') || name.startsWith('Crank') ||
+      name.startsWith('Connecting') || name.startsWith('CapPin')
+    ) return 'linkage';
+    if (
+      name.startsWith('PCB') || name.startsWith('Carrier') ||
+      name.startsWith('MCU') || name.startsWith('MSPM0') ||
+      name.startsWith('Red') || name.startsWith('Buck') ||
+      name.startsWith('XT60') || name.startsWith('OLED') ||
+      name.startsWith('Ribbon') || name.startsWith('Battery') ||
+      name.startsWith('PowerWire') || name.startsWith('SideModule') ||
+      name.startsWith('DuPont') || name.startsWith('Wire')
+    ) return 'electronics';
+    return 'chassis';
+  }
+
+  // Explode displacement vectors (dx, dy_up, dz) in meters at 100%
+  const EXPLODE_VECS = {
+    chassis:     [ 0.00, -0.025,  0.00],
+    linkage:     [ 0.065, 0.015, -0.045],
+    electronics: [ 0.00,  0.055,  0.00],
+    beam:        [ 0.00,  0.115,  0.00],
+    gantry:      [ 0.00,  0.165,  0.00],
+  };
+
+  // ==========================================================================
+  // 3. WebGL2 PBR Shaders (Cook-Torrance + 3-Point Studio + Emissive + Glass)
+  // ==========================================================================
+  const VS_PBR = `#version 300 es
+  precision highp float;
+  layout(location = 0) in vec3 aPos;
+  layout(location = 1) in vec3 aNormal;
+  layout(location = 2) in vec2 aUV;
+
+  uniform mat4 uModel;
+  uniform mat4 uViewProj;
+  uniform mat3 uNormalMat;
+
+  out vec3 vWorldPos;
+  out vec3 vNormal;
+  out vec2 vUV;
+
+  void main() {
+    vec4 wp = uModel * vec4(aPos, 1.0);
+    vWorldPos = wp.xyz;
+    vNormal = normalize(uNormalMat * aNormal);
+    vUV = aUV;
+    gl_Position = uViewProj * wp;
+  }`;
+
+  const FS_PBR = `#version 300 es
+  precision highp float;
+
+  in vec3 vWorldPos;
+  in vec3 vNormal;
+  in vec2 vUV;
+
+  uniform vec3 uCamPos;
+  uniform vec4 uBaseColor;
+  uniform float uMetallic;
+  uniform float uRoughness;
+  uniform vec3 uEmissive;
+  uniform float uHasBaseTex;
+  uniform float uHasEmissiveTex;
+  uniform float uIsGlass;
+  uniform float uDarkTheme;
+  uniform float uWireframe;
+  uniform sampler2D uBaseTex;
+  uniform sampler2D uEmissiveTex;
+
+  out vec4 fragColor;
+
+  const float PI = 3.14159265359;
+
+  vec3 fresnelSchlick(float cosTheta, vec3 F0) {
+    return F0 + (1.0 - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
+  }
+
+  float distGGX(vec3 N, vec3 H, float r) {
+    float a = r * r;
+    float a2 = a * a;
+    float NdotH = max(dot(N, H), 0.0);
+    float d = (NdotH * NdotH * (a2 - 1.0) + 1.0);
+    return a2 / max(PI * d * d, 1e-5);
+  }
+
+  float geomSmith(vec3 N, vec3 V, vec3 L, float r) {
+    float k = (r + 1.0);
+    k = (k * k) / 8.0;
+    float NdotV = max(dot(N, V), 0.0);
+    float NdotL = max(dot(N, L), 0.0);
+    float gv = NdotV / (NdotV * (1.0 - k) + k);
+    float gl = NdotL / (NdotL * (1.0 - k) + k);
+    return gv * gl;
+  }
+
+  vec3 calcLight(vec3 L, vec3 radiance, vec3 N, vec3 V, vec3 albedo, float metallic, float roughness, vec3 F0) {
+    vec3 H = normalize(V + L);
+    float NdotL = max(dot(N, L), 0.0);
+    if (NdotL <= 0.0) return vec3(0.0);
+    float NDF = distGGX(N, H, roughness);
+    float G = geomSmith(N, V, L, roughness);
+    vec3 F = fresnelSchlick(max(dot(H, V), 0.0), F0);
+    vec3 spec = (NDF * G * F) / max(4.0 * max(dot(N, V), 0.0) * NdotL, 0.001);
+    vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);
+    return (kD * albedo / PI + spec) * radiance * NdotL;
+  }
+
+  vec3 acesToneMap(vec3 x) {
+    const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+  }
+
+  void main() {
+    if (uWireframe > 0.5) {
+      fragColor = vec4(uDarkTheme > 0.5 ? vec3(0.38, 0.68, 1.0) : vec3(0.15, 0.35, 0.72), 0.9);
+      return;
+    }
+
+    vec3 N = normalize(vNormal);
+    if (!gl_FrontFacing) N = -N;
+    vec3 V = normalize(uCamPos - vWorldPos);
+
+    vec4 base = uBaseColor;
+    if (uHasBaseTex > 0.5) {
+      vec4 t = texture(uBaseTex, vUV);
+      // sRGB -> linear
+      base.rgb *= pow(t.rgb, vec3(2.2));
+      base.a *= t.a;
+    }
+
+    vec3 emissive = uEmissive;
+    if (uHasEmissiveTex > 0.5) {
+      vec3 et = pow(texture(uEmissiveTex, vUV).rgb, vec3(2.2));
+      emissive = et * max(uEmissive, vec3(1.05));
+    }
+
+    float metallic = clamp(uMetallic, 0.0, 1.0);
+    float roughness = clamp(uRoughness, 0.06, 1.0);
+    vec3 F0 = mix(vec3(0.04), base.rgb, metallic);
+
+    // 3-point commercial studio softbox lighting (matches Blender Cycles setup)
+    vec3 Lo = vec3(0.0);
+    Lo += calcLight(normalize(vec3(0.80, 0.95, -0.75)), vec3(2.35, 2.30, 2.22), N, V, base.rgb, metallic, roughness, F0);
+    Lo += calcLight(normalize(vec3(0.65, 0.55,  0.90)), vec3(1.15, 1.22, 1.32), N, V, base.rgb, metallic, roughness, F0);
+    Lo += calcLight(normalize(vec3(-0.90, 0.75, 0.55)), vec3(1.35, 1.40, 1.48), N, V, base.rgb, metallic, roughness, F0);
+
+    // Synthetic studio IBL hemisphere + sharp studio reflection strip for chrome & metals
+    vec3 R = reflect(-V, N);
+    float skyFac = 0.5 + 0.5 * N.y;
+    vec3 hemiSky = uDarkTheme > 0.5 ? vec3(0.28, 0.34, 0.44) : vec3(0.72, 0.76, 0.82);
+    vec3 hemiGnd = uDarkTheme > 0.5 ? vec3(0.10, 0.12, 0.16) : vec3(0.36, 0.38, 0.42);
+    vec3 ambientDiff = mix(hemiGnd, hemiSky, skyFac) * base.rgb * (1.0 - metallic) * 0.52;
+
+    float reflStrip = smoothstep(0.25, 0.85, R.y) * 0.85 + smoothstep(-0.2, 0.35, dot(R, normalize(vec3(0.5, 0.7, -0.5)))) * 0.55;
+    vec3 Fenv = fresnelSchlick(max(dot(N, V), 0.0), F0);
+    vec3 envSpec = Fenv * mix(hemiGnd, hemiSky * 1.65, clamp(reflStrip, 0.0, 1.0)) * (1.0 - roughness * 0.72);
+
+    vec3 color = ambientDiff + envSpec + Lo + emissive;
+    color = acesToneMap(color * 1.08);
+    color = pow(color, vec3(1.0 / 2.2));
+
+    float alpha = uIsGlass > 0.5 ? mix(0.24, 0.72, pow(1.0 - max(dot(N, V), 0.0), 3.0)) : base.a;
+    fragColor = vec4(color, alpha);
+  }`;
+
+  // Studio floor with soft radial shadow + subtle technical grid
+  const VS_FLOOR = `#version 300 es
+  precision highp float;
+  layout(location = 0) in vec3 aPos;
+  uniform mat4 uViewProj;
+  out vec3 vPos;
+  void main() {
+    vPos = aPos;
+    gl_Position = uViewProj * vec4(aPos, 1.0);
+  }`;
+
+  const FS_FLOOR = `#version 300 es
+  precision highp float;
+  in vec3 vPos;
+  uniform float uDarkTheme;
+  out vec4 fragColor;
+  void main() {
+    float r = length(vPos.xz);
+    float fade = 1.0 - smoothstep(0.25, 1.05, r);
+    // Subtle 20mm engineering grid
+    vec2 g = abs(fract(vPos.xz / 0.04 - 0.5) - 0.5) / fwidth(vPos.xz / 0.04);
+    float line = 1.0 - min(min(g.x, g.y), 1.0);
+    // Soft ambient occlusion contact shadow beneath the 320x240mm robot chassis
+    float sx = smoothstep(0.22, 0.04, abs(vPos.x));
+    float sz = smoothstep(0.18, 0.03, abs(vPos.z));
+    float ao = sx * sz * 0.28;
+
+    vec3 baseCol = uDarkTheme > 0.5 ? vec3(0.08, 0.11, 0.16) : vec3(0.86, 0.88, 0.91);
+    vec3 gridCol = uDarkTheme > 0.5 ? vec3(0.20, 0.27, 0.38) : vec3(0.72, 0.75, 0.80);
+    vec3 col = mix(baseCol, gridCol, line * 0.45 * fade);
+    col *= (1.0 - ao);
+    fragColor = vec4(col, fade * 0.92 + ao);
+  }`;
+
+  // ==========================================================================
+  // 4. WebGL2 Initialization
+  // ==========================================================================
+  const canvas = document.getElementById('glcanvas');
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+  if (!gl) {
+    document.getElementById('spinner').style.display = 'none';
+    document.getElementById('modalTitle').textContent = '当前浏览器不支持 WebGL2';
+    document.getElementById('modalDesc').textContent = '请使用最新版 Chrome / Edge / Safari / Firefox 打开。';
+    return;
+  }
+
+  function compileShader(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      throw new Error(gl.getShaderInfoLog(s));
+    }
+    return s;
+  }
+  function createProgram(vs, fs) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(p));
+    }
+    return p;
+  }
+
+  const progPBR = createProgram(VS_PBR, FS_PBR);
+  const progFloor = createProgram(VS_FLOOR, FS_FLOOR);
+
+  const U = {
+    uModel: gl.getUniformLocation(progPBR, 'uModel'),
+    uViewProj: gl.getUniformLocation(progPBR, 'uViewProj'),
+    uNormalMat: gl.getUniformLocation(progPBR, 'uNormalMat'),
+    uCamPos: gl.getUniformLocation(progPBR, 'uCamPos'),
+    uBaseColor: gl.getUniformLocation(progPBR, 'uBaseColor'),
+    uMetallic: gl.getUniformLocation(progPBR, 'uMetallic'),
+    uRoughness: gl.getUniformLocation(progPBR, 'uRoughness'),
+    uEmissive: gl.getUniformLocation(progPBR, 'uEmissive'),
+    uHasBaseTex: gl.getUniformLocation(progPBR, 'uHasBaseTex'),
+    uHasEmissiveTex: gl.getUniformLocation(progPBR, 'uHasEmissiveTex'),
+    uIsGlass: gl.getUniformLocation(progPBR, 'uIsGlass'),
+    uDarkTheme: gl.getUniformLocation(progPBR, 'uDarkTheme'),
+    uWireframe: gl.getUniformLocation(progPBR, 'uWireframe'),
+    uBaseTex: gl.getUniformLocation(progPBR, 'uBaseTex'),
+    uEmissiveTex: gl.getUniformLocation(progPBR, 'uEmissiveTex'),
+  };
+
+  // Floor quad VAO at Y = 0
+  const floorVAO = gl.createVertexArray();
+  gl.bindVertexArray(floorVAO);
+  const floorVBO = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, floorVBO);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+    -1.2, -0.0005, -1.2,   1.2, -0.0005, -1.2,   1.2, -0.0005,  1.2,
+    -1.2, -0.0005, -1.2,   1.2, -0.0005,  1.2,  -1.2, -0.0005,  1.2,
+  ]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  gl.bindVertexArray(null);
+
+  // ==========================================================================
+  // 5. Pure glTF 2.0 (.glb) Parser & GPU Uploader
+  // ==========================================================================
+  let drawItemsOpaque = [];
+  let drawItemsGlass = [];
+
+  async function loadGLBArrayBuffer(buffer) {
+    const dv = new DataView(buffer);
+    const magic = dv.getUint32(0, true);
+    if (magic !== 0x46546C67) throw new Error('Not a valid GLB file');
+
+    let offset = 12;
+    let gltf = null;
+    let binSlice = null;
+    while (offset < buffer.byteLength) {
+      const chunkLen = dv.getUint32(offset, true);
+      const chunkType = dv.getUint32(offset + 4, true);
+      offset += 8;
+      if (chunkType === 0x4E4F534A) {
+        const text = new TextDecoder('utf-8').decode(new Uint8Array(buffer, offset, chunkLen));
+        gltf = JSON.parse(text);
+      } else if (chunkType === 0x004E4942) {
+        binSlice = new Uint8Array(buffer, offset, chunkLen);
+      }
+      offset += chunkLen;
+    }
+
+    // 1. Decode embedded PNG textures
+    const glTextures = [];
+    const images = gltf.images || [];
+    for (let i = 0; i < images.length; i++) {
+      const imgDef = images[i];
+      const bv = gltf.bufferViews[imgDef.bufferView];
+      const bytes = binSlice.subarray(bv.byteOffset || 0, (bv.byteOffset || 0) + bv.byteLength);
+      const blob = new Blob([bytes], { type: imgDef.mimeType || 'image/png' });
+      const bitmap = await createImageBitmap(blob);
+
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      glTextures.push(tex);
+    }
+
+    const texturesMap = (gltf.textures || []).map(t => glTextures[t.source]);
+
+    // 2. Parse materials
+    const materials = (gltf.materials || []).map(m => {
+      const pbr = m.pbrMetallicRoughness || {};
+      const isGlass = Boolean(m.extensions && m.extensions.KHR_materials_transmission) || (m.name && m.name.includes('Clear_Acrylic'));
+      return {
+        name: m.name || '',
+        baseColor: pbr.baseColorFactor || [0.8, 0.8, 0.8, 1.0],
+        metallic: pbr.metallicFactor !== undefined ? pbr.metallicFactor : 0.0,
+        roughness: pbr.roughnessFactor !== undefined ? pbr.roughnessFactor : 0.5,
+        emissive: m.emissiveFactor || [0.0, 0.0, 0.0],
+        baseTex: pbr.baseColorTexture !== undefined ? texturesMap[pbr.baseColorTexture.index] : null,
+        emissiveTex: m.emissiveTexture !== undefined ? texturesMap[m.emissiveTexture.index] : null,
+        isGlass,
+        doubleSided: Boolean(m.doubleSided),
+      };
+    });
+
+    function getAccessorData(accIdx) {
+      const acc = gltf.accessors[accIdx];
+      const bv = gltf.bufferViews[acc.bufferView];
+      const byteOffset = (bv.byteOffset || 0) + (acc.byteOffset || 0);
+      const comps = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[acc.type];
+      const count = acc.count * comps;
+      if (acc.componentType === 5126) {
+        return new Float32Array(binSlice.buffer, binSlice.byteOffset + byteOffset, count);
+      } else if (acc.componentType === 5123) {
+        return new Uint16Array(binSlice.buffer, binSlice.byteOffset + byteOffset, count);
+      } else if (acc.componentType === 5125) {
+        return new Uint32Array(binSlice.buffer, binSlice.byteOffset + byteOffset, count);
+      }
+      throw new Error('Unsupported componentType: ' + acc.componentType);
+    }
+
+    // 3. Build VAOs per mesh primitive
+    let totalTris = 0;
+    const meshPrimitives = (gltf.meshes || []).map(meshDef => {
+      return meshDef.primitives.map(prim => {
+        const vao = gl.createVertexArray();
+        gl.bindVertexArray(vao);
+
+        const pos = getAccessorData(prim.attributes.POSITION);
+        const vboPos = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, vboPos);
+        gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+
+        if (prim.attributes.NORMAL !== undefined) {
+          const nrm = getAccessorData(prim.attributes.NORMAL);
+          const vboNrm = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, vboNrm);
+          gl.bufferData(gl.ARRAY_BUFFER, nrm, gl.STATIC_DRAW);
+          gl.enableVertexAttribArray(1);
+          gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+        }
+
+        if (prim.attributes.TEXCOORD_0 !== undefined) {
+          const uv = getAccessorData(prim.attributes.TEXCOORD_0);
+          const vboUV = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, vboUV);
+          gl.bufferData(gl.ARRAY_BUFFER, uv, gl.STATIC_DRAW);
+          gl.enableVertexAttribArray(2);
+          gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
+        } else {
+          gl.disableVertexAttribArray(2);
+          gl.vertexAttrib2f(2, 0.0, 0.0);
+        }
+
+        let indexCount = 0;
+        let indexType = gl.UNSIGNED_SHORT;
+        let wireEBO = null;
+        let wireCount = 0;
+        if (prim.indices !== undefined) {
+          const idx = getAccessorData(prim.indices);
+          indexCount = idx.length;
+          indexType = idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
+          totalTris += indexCount / 3;
+          const ebo = gl.createBuffer();
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+          gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+
+          // Lightweight wireframe index buffer
+          const wireIdx = new Uint32Array(indexCount * 2);
+          for (let i = 0, w = 0; i < indexCount; i += 3) {
+            wireIdx[w++] = idx[i]; wireIdx[w++] = idx[i + 1];
+            wireIdx[w++] = idx[i + 1]; wireIdx[w++] = idx[i + 2];
+            wireIdx[w++] = idx[i + 2]; wireIdx[w++] = idx[i];
+          }
+          wireCount = wireIdx.length;
+          wireEBO = gl.createBuffer();
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, wireEBO);
+          gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, wireIdx, gl.STATIC_DRAW);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+        }
+
+        gl.bindVertexArray(null);
+        const mat = prim.material !== undefined ? materials[prim.material] : {
+          name: 'Default', baseColor: [0.8, 0.8, 0.8, 1], metallic: 0, roughness: 0.5,
+          emissive: [0, 0, 0], baseTex: null, emissiveTex: null, isGlass: false, doubleSided: false,
+        };
+        return { vao, indexCount, indexType, wireEBO, wireCount, mat };
+      });
+    });
+
+    // 4. Traverse scene graph
+    drawItemsOpaque = [];
+    drawItemsGlass = [];
+    const nodes = gltf.nodes || [];
+    function visitNode(nodeIdx, parentMat) {
+      const n = nodes[nodeIdx];
+      let local = M4.identity();
+      if (n.matrix) {
+        local = new Float32Array(n.matrix);
+      } else {
+        local = M4.fromTRS(
+          n.translation || [0, 0, 0],
+          n.rotation || [0, 0, 0, 1],
+          n.scale || [1, 1, 1]
+        );
+      }
+      const world = M4.mul(parentMat, local);
+      const layer = classifyLayer(n.name);
+      if (n.mesh !== undefined) {
+        for (const prim of meshPrimitives[n.mesh]) {
+          const item = { name: n.name || '', layer, baseModel: world, prim };
+          if (prim.mat.isGlass) drawItemsGlass.push(item);
+          else drawItemsOpaque.push(item);
+        }
+      }
+      if (n.children) {
+        for (const child of n.children) visitNode(child, world);
+      }
+    }
+
+    const sceneDef = (gltf.scenes || [])[gltf.scene || 0];
+    if (sceneDef && sceneDef.nodes) {
+      for (const rootIdx of sceneDef.nodes) visitNode(rootIdx, M4.identity());
+    }
+
+    document.getElementById('stats').textContent =
+      `${nodes.length} 零件 · ${(totalTris / 1000).toFixed(1)}k 三角面 · ${images.length} PBR 贴图`;
+    document.getElementById('overlay').classList.add('hidden');
+  }
+
+  // ==========================================================================
+  // 6. Camera Orbit Controls & Smooth Presets (glTF Y-up: X=fwd, Y=up, -Z=left)
+  // ==========================================================================
+  const PRESETS = {
+    hero:    { yaw: -0.74, pitch: 0.48, dist: 0.54, target: [-0.01, 0.135,  0.00] },
+    linkage: { yaw: -0.78, pitch: 0.30, dist: 0.27, target: [ 0.06, 0.095, -0.01] },
+    rear:    { yaw:  2.35, pitch: 0.56, dist: 0.54, target: [-0.01, 0.135,  0.00] },
+    front:   { yaw:  0.00, pitch: 0.14, dist: 0.50, target: [ 0.00, 0.135,  0.00] },
+    side:    { yaw: -1.57, pitch: 0.08, dist: 0.52, target: [-0.01, 0.135,  0.00] },
+    top:     { yaw: -1.57, pitch: 1.48, dist: 0.50, target: [-0.01, 0.100,  0.00] },
+  };
+
+  let cam = { ...PRESETS.hero, target: [...PRESETS.hero.target] };
+  let camGoal = { ...PRESETS.hero, target: [...PRESETS.hero.target] };
+  let autoRotate = false;
+  let wireframe = false;
+  let darkTheme = false;
+  let explodeAmt = 0.0;
+  const layerVis = { chassis: true, linkage: true, beam: true, electronics: true, gantry: true };
+
+  function setPreset(key) {
+    const p = PRESETS[key];
+    if (!p) return;
+    camGoal = { yaw: p.yaw, pitch: p.pitch, dist: p.dist, target: [...p.target] };
+    document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === key));
+  }
+
+  // Mouse + Touch Orbit/Pan/Zoom
+  const pointers = new Map();
+  let lastPinchDist = 0;
+  let lastTap = 0;
+
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, btn: e.button });
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      lastPinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+    const now = performance.now();
+    if (pointers.size === 1 && e.button === 0 && now - lastTap < 280) {
+      setPreset('hero');
+    }
+    lastTap = now;
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    const prev = pointers.get(e.pointerId);
+    if (!prev) return;
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    prev.x = e.clientX; prev.y = e.clientY;
+
+    if (pointers.size === 1) {
+      if (prev.btn === 2 || e.shiftKey) {
+        // Pan
+        const scale = camGoal.dist * 0.0014;
+        const rx = Math.sin(cam.yaw), rz = -Math.cos(cam.yaw);
+        camGoal.target[0] += rx * dx * scale;
+        camGoal.target[2] += rz * dx * scale;
+        camGoal.target[1] += dy * scale;
+      } else {
+        // Orbit
+        camGoal.yaw += dx * 0.0075;
+        camGoal.pitch = Math.max(-0.15, Math.min(1.54, camGoal.pitch + dy * 0.0065));
+      }
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (lastPinchDist > 0) {
+        camGoal.dist = Math.max(0.14, Math.min(1.6, camGoal.dist * (lastPinchDist / Math.max(d, 1))));
+      }
+      lastPinchDist = d;
+    }
+  });
+
+  function endPointer(e) {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) lastPinchDist = 0;
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const factor = e.deltaY > 0 ? 1.09 : 0.92;
+    camGoal.dist = Math.max(0.14, Math.min(1.6, camGoal.dist * factor));
+  }, { passive: false });
+
+  // UI Wireup
+  document.querySelectorAll('[data-view]').forEach(btn => {
+    btn.addEventListener('click', () => setPreset(btn.dataset.view));
+  });
+  document.getElementById('explodeSlider').addEventListener('input', e => {
+    explodeAmt = Number(e.target.value) / 100.0;
+    document.getElementById('explodeVal').textContent = `${e.target.value}%`;
+  });
+  document.querySelectorAll('[data-layer]').forEach(chk => {
+    chk.addEventListener('change', e => {
+      layerVis[e.target.dataset.layer] = e.target.checked;
+    });
+  });
+  const btnAuto = document.getElementById('btnAuto');
+  btnAuto.addEventListener('click', () => {
+    autoRotate = !autoRotate;
+    btnAuto.classList.toggle('active', autoRotate);
+  });
+  const btnTheme = document.getElementById('btnTheme');
+  btnTheme.addEventListener('click', () => {
+    darkTheme = !darkTheme;
+    document.body.classList.toggle('dark', darkTheme);
+    btnTheme.textContent = darkTheme ? '亮棚' : '暗棚';
+    btnTheme.classList.toggle('active', darkTheme);
+  });
+  const btnPanel = document.getElementById('btnPanel');
+  const panel = document.getElementById('panel');
+  btnPanel.addEventListener('click', () => {
+    const collapsed = panel.classList.toggle('collapsed');
+    btnPanel.classList.toggle('active', !collapsed);
+  });
+  if (window.innerWidth < 640) {
+    panel.classList.add('collapsed');
+    btnPanel.classList.remove('active');
+  }
+  const btnWire = document.getElementById('btnWire');
+  btnWire.addEventListener('click', () => {
+    wireframe = !wireframe;
+    btnWire.classList.toggle('active', wireframe);
+  });
+  document.getElementById('btnReset').addEventListener('click', () => {
+    setPreset('hero');
+    explodeAmt = 0;
+    document.getElementById('explodeSlider').value = '0';
+    document.getElementById('explodeVal').textContent = '0%';
+    Object.keys(layerVis).forEach(k => layerVis[k] = true);
+    document.querySelectorAll('[data-layer]').forEach(c => c.checked = true);
+  });
+
+  // ==========================================================================
+  // 7. Render Loop
+  // ==========================================================================
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.floor(canvas.clientWidth * dpr);
+    const h = Math.floor(canvas.clientHeight * dpr);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w; canvas.height = h;
+      gl.viewport(0, 0, w, h);
+    }
+  }
+  window.addEventListener('resize', resize);
+
+  function drawList(items, viewProj, camPos) {
+    for (const item of items) {
+      if (!layerVis[item.layer]) continue;
+      const ev = EXPLODE_VECS[item.layer] || [0, 0, 0];
+      const model = explodeAmt > 0.0001
+        ? M4.translate(item.baseModel, ev[0] * explodeAmt, ev[1] * explodeAmt, ev[2] * explodeAmt)
+        : item.baseModel;
+      const nMat = M4.normalMat3(model);
+      const { prim } = item;
+      const mat = prim.mat;
+
+      gl.uniformMatrix4fv(U.uModel, false, model);
+      gl.uniformMatrix3fv(U.uNormalMat, false, nMat);
+      gl.uniform4fv(U.uBaseColor, mat.baseColor);
+      gl.uniform1f(U.uMetallic, mat.metallic);
+      gl.uniform1f(U.uRoughness, mat.roughness);
+      gl.uniform3fv(U.uEmissive, mat.emissive);
+      gl.uniform1f(U.uIsGlass, mat.isGlass ? 1.0 : 0.0);
+
+      if (mat.baseTex) {
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, mat.baseTex);
+        gl.uniform1i(U.uBaseTex, 0);
+        gl.uniform1f(U.uHasBaseTex, 1.0);
+      } else {
+        gl.uniform1f(U.uHasBaseTex, 0.0);
+      }
+      if (mat.emissiveTex) {
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, mat.emissiveTex);
+        gl.uniform1i(U.uEmissiveTex, 1);
+        gl.uniform1f(U.uHasEmissiveTex, 1.0);
+      } else {
+        gl.uniform1f(U.uHasEmissiveTex, 0.0);
+      }
+
+      if (mat.doubleSided) gl.disable(gl.CULL_FACE);
+      else gl.enable(gl.CULL_FACE);
+
+      gl.bindVertexArray(prim.vao);
+      if (wireframe && prim.wireEBO) {
+        gl.uniform1f(U.uWireframe, 1.0);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, prim.wireEBO);
+        gl.drawElements(gl.LINES, prim.wireCount, gl.UNSIGNED_INT, 0);
+      } else {
+        gl.uniform1f(U.uWireframe, 0.0);
+        gl.drawElements(gl.TRIANGLES, prim.indexCount, prim.indexType, 0);
+      }
+    }
+    gl.bindVertexArray(null);
+  }
+
+  function frame() {
+    resize();
+
+    if (autoRotate && pointers.size === 0) {
+      camGoal.yaw += 0.0055;
+    }
+    // Smooth critically-damped interpolation
+    const k = 0.14;
+    cam.yaw += (camGoal.yaw - cam.yaw) * k;
+    cam.pitch += (camGoal.pitch - cam.pitch) * k;
+    cam.dist += (camGoal.dist - cam.dist) * k;
+    for (let i = 0; i < 3; i++) cam.target[i] += (camGoal.target[i] - cam.target[i]) * k;
+
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const camPos = [
+      cam.target[0] + cam.dist * cp * Math.cos(cam.yaw),
+      cam.target[1] + cam.dist * sp,
+      cam.target[2] + cam.dist * cp * Math.sin(cam.yaw),
+    ];
+
+    const aspect = canvas.width / Math.max(canvas.height, 1);
+    const proj = M4.perspective(Math.PI * 38 / 180, aspect, 0.01, 20.0);
+    const view = M4.lookAt(camPos, cam.target, [0, 1, 0]);
+    const viewProj = M4.mul(proj, view);
+
+    if (darkTheme) gl.clearColor(0.06, 0.08, 0.12, 1.0);
+    else gl.clearColor(0.92, 0.94, 0.96, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+
+    // 1. Studio Floor
+    gl.useProgram(progFloor);
+    gl.uniformMatrix4fv(gl.getUniformLocation(progFloor, 'uViewProj'), false, viewProj);
+    gl.uniform1f(gl.getUniformLocation(progFloor, 'uDarkTheme'), darkTheme ? 1.0 : 0.0);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.disable(gl.CULL_FACE);
+    gl.bindVertexArray(floorVAO);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.bindVertexArray(null);
+
+    // 2. Opaque PBR Parts
+    gl.useProgram(progPBR);
+    gl.uniformMatrix4fv(U.uViewProj, false, viewProj);
+    gl.uniform3fv(U.uCamPos, camPos);
+    gl.uniform1f(U.uDarkTheme, darkTheme ? 1.0 : 0.0);
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+    drawList(drawItemsOpaque, viewProj, camPos);
+
+    // 3. Translucent Acrylic Glass Parts
+    if (drawItemsGlass.length > 0 && !wireframe) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      drawList(drawItemsGlass, viewProj, camPos);
+      gl.depthMask(true);
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  // ==========================================================================
+  // 8. Auto-fetch ./26h_vehicle_remodel.glb with Local File Picker Fallback
+  // ==========================================================================
+  async function boot() {
+    requestAnimationFrame(frame);
+    try {
+      const resp = await fetch('./26h_vehicle_remodel.glb');
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const buf = await resp.arrayBuffer();
+      await loadGLBArrayBuffer(buf);
+    } catch (err) {
+      document.getElementById('spinner').style.display = 'none';
+      document.getElementById('modalTitle').textContent = '本地离线模式：请选择 .glb 模型文件';
+      document.getElementById('modalDesc').innerHTML =
+        '浏览器安全策略限制直接双击 <code>file://</code> 自动读取同目录文件。请点击下方按钮选择同目录下的 <code>26h_vehicle_remodel.glb</code>，或直接访问在线 GitHub Pages 预览。';
+      document.getElementById('filePickerWrap').style.display = 'block';
+    }
+  }
+
+  document.getElementById('fileInput').addEventListener('change', async e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    document.getElementById('spinner').style.display = 'block';
+    document.getElementById('modalTitle').textContent = '正在解析 3D 模型...';
+    const buf = await f.arrayBuffer();
+    await loadGLBArrayBuffer(buf);
+  });
+
+  // Drag & Drop .glb anywhere on page
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('drop', async e => {
+    e.preventDefault();
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f && f.name.toLowerCase().endsWith('.glb')) {
+      const buf = await f.arrayBuffer();
+      await loadGLBArrayBuffer(buf);
+    }
+  });
+
+  boot();
+})();
+</script>
+</body>
+</html>

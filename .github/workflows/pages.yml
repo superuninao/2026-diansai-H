@@ -6,6 +6,8 @@ on:
     paths:
       - "simulation/interactive_3d_sim.html"
       - "docs/assets/sim_3d_preview.png"
+      - "cad/blender/viewer.html"
+      - "cad/blender/26h_vehicle_remodel.glb"
       - "llms.txt"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
@@ -31,10 +33,12 @@ jobs:
 
       - name: Stage static 3D simulator site & GEO assets
         run: |
-          mkdir -p _site/simulation
+          mkdir -p _site/simulation _site/blender
           cp simulation/interactive_3d_sim.html _site/index.html
           cp simulation/interactive_3d_sim.html _site/simulation/interactive_3d_sim.html
           cp docs/assets/sim_3d_preview.png _site/preview.png
+          cp cad/blender/viewer.html _site/blender/index.html
+          cp cad/blender/26h_vehicle_remodel.glb _site/blender/26h_vehicle_remodel.glb
           cp llms.txt _site/llms.txt
           touch _site/.nojekyll
 
@@ -55,6 +59,11 @@ jobs:
             </url>
             <url>
               <loc>https://superuninao.github.io/2026-diansai-H/simulation/interactive_3d_sim.html</loc>
+              <changefreq>weekly</changefreq>
+              <priority>0.8</priority>
+            </url>
+            <url>
+              <loc>https://superuninao.github.io/2026-diansai-H/blender/</loc>
               <changefreq>weekly</changefreq>
               <priority>0.8</priority>
             </url>
