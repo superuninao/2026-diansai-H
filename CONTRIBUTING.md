@@ -16,4 +16,4 @@ node --check tools/web_record/server.js
 node --check tools/web_record/public/app.js
 ```
 
-> 更多架构约束与排障规范详见根目录 [`AGENTS.md`](AGENTS.md)。本仓库采用 [`MITNC-1.0`](LICENSE) 许可协议。
+> 更多架构约束与排障规范详见根目录 [`AGENTS.md`](AGENTS.md)。本仓库采用 [`MIT`](LICENSE) 开源协议。
