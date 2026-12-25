@@ -178,10 +178,10 @@ static void task_finish_q5(TaskManager *manager)
     task_stop_output(manager);
 }
 
-static void task_stop_q6_at_a(TaskManager *manager)
+static void task_stop_q6_at_a(TaskManager *manager, uint32_t live_elapsed_ms)
 {
     task_stop_output(manager);
-    task_q6_stop(&manager->q6, manager->elapsed_ms);
+    task_q6_stop(&manager->q6, live_elapsed_ms);
 }
 
 static void task_finish_q6(TaskManager *manager)
@@ -233,15 +233,17 @@ void task_manager_handle_buttons(TaskManager *manager,
 void task_manager_update(TaskManager *manager, uint16_t elapsed_ms)
 {
     uint8_t correction_scale_percent;
+    uint32_t live_elapsed_ms;
 
     manager->gray = gray_scan(manager->active_high);
     if (!manager->running) {
         return;
     }
 
+    live_elapsed_ms = timebase_millis() - manager->start_ms;
     if (!(task_mode_is_q5_lap(manager->selected_mode) &&
             manager->q5.detected_a)) {
-        manager->elapsed_ms = timebase_millis() - manager->start_ms;
+        manager->elapsed_ms = live_elapsed_ms;
     }
     if (manager->selected_mode == TASK_MODE_Q3) {
         TaskQ3Status q3_status = task_q3_update(&manager->q3,
@@ -254,8 +256,7 @@ void task_manager_update(TaskManager *manager, uint16_t elapsed_ms)
         return;
     }
     if (manager->selected_mode == TASK_MODE_Q6) {
-        TaskQ6Event q6_event = task_q6_update(&manager->q6,
-            manager->elapsed_ms);
+        TaskQ6Event q6_event = task_q6_update(&manager->q6, live_elapsed_ms);
         if (q6_event == TASK_Q6_EVENT_READY) {
             launch_control_reset(&manager->launch);
             line_control_reset(&manager->line_control);
@@ -313,7 +314,7 @@ void task_manager_update(TaskManager *manager, uint16_t elapsed_ms)
         }
         if (should_stop) {
             if (manager->selected_mode == TASK_MODE_Q6) {
-                task_stop_q6_at_a(manager);
+                task_stop_q6_at_a(manager, live_elapsed_ms);
                 return;
             }
             task_finish_q5(manager);

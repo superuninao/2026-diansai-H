@@ -80,7 +80,7 @@ X_CAP_PIN = X_PIVOT + BEAM_LENGTH  # +112.0 mm (front end-cap pin)
 
 # Stepper motor placement (shaft along -Y, crank-rod in X-Z plane near Y = -18)
 X_MOTOR = 86.0
-Z_MOTOR = UPPER_DECK_Z1 + H_MOTOR_AXIS  # 107.0 mm
+Z_MOTOR = UPPER_DECK_Z1 + H_MOTOR_AXIS  # 72.0 mm
 CRANK_NEUTRAL_DEG = -20.0  # Real neutral crank orientation (matches real photos)
 
 # Solve exact 4-bar linkage closure at neutral (horizontal beam)
@@ -98,7 +98,7 @@ PIPE_OD = 20.0
 PIPE_OR = PIPE_OD / 2.0    # 10.0 mm
 PIPE_ID = 14.4
 PIPE_IR = PIPE_ID / 2.0    # 7.2 mm
-Z_PIPE_CENTER = Z_CAP_PIN + H_CAP_OFFSET  # ~163.1 mm
+Z_PIPE_CENTER = Z_CAP_PIN + H_CAP_OFFSET  # ~128.1 mm
 BALL_D = 10.0
 BALL_R = BALL_D / 2.0      # 5.0 mm
 BALL_X = (X_PIVOT + X_CAP_PIN) / 2.0      # Pipe center (0 cm)
@@ -586,4 +586,16 @@ def build_assembly():
     return Compound(label="NUEDC_2026_ProblemH_Vehicle", children=parts)
 
 
-result = build_assembly()
+if __name__ == "__main__":
+    from pathlib import Path
+    import sys
+    from build123d import export_step
+
+    out_path = (
+        Path(sys.argv[1])
+        if len(sys.argv) > 1
+        else Path(__file__).resolve().parent / "26h_vehicle_assembly.step"
+    )
+    assembly = build_assembly()
+    export_step(assembly, str(out_path))
+    print(f"Exported STEP: {out_path} ({out_path.stat().st_size} bytes)")
